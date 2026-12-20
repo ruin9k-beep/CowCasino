@@ -58,6 +58,7 @@ local Mines = {
     id = "mines",
     name = "Mines",
     description = "Uncover gems, dodge the mines, cash out before it blows.",
+    category = "luck",
     icon = "Interface\\AddOns\\CowCasino\\Art\\MinesIcon",   -- painted (dev/art-src/make_game_icons.py)
 }
 

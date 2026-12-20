@@ -25,6 +25,7 @@ local HiLo = {
     id = "hilo",
     name = "Hi-Lo",
     description = "Higher or lower? Each right guess multiplies the win. Cash out any time.",
+    category = "cards",
     icon = "Interface\\AddOns\\CowCasino\\Art\\HiLoIcon",   -- painted (dev/art-src/make_game_icons.py)
 }
 

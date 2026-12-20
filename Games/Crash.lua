@@ -28,6 +28,7 @@ local Crash = {
     id = "crash",
     name = "Crash",
     description = "Watch the multiplier climb. Cash out before it crashes.",
+    category = "luck",
     icon = "Interface\\AddOns\\CowCasino\\Art\\CrashIcon",   -- painted (dev/art-src/make_game_icons.py)
 }
 
