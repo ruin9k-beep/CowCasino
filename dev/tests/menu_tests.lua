@@ -18,7 +18,15 @@ local function Filter(key) env.Fire(menu.filters[key], "OnClick", "LeftButton") 
 Check("the filter tabs are there, All picked", menu.filters.all and menu.filters.fav and menu.filters.party
   and not menu.filters.recent and menu.filters.mp and menu.filters.cards and menu.filters.board and menu.filters.luck and menu.filters.all.mark.shown
   and not menu.filters.cards.mark.shown)
-Check("All shows every game", Count() == table.getn(ns.gameOrder), Count())
+do
+  local n, per = table.getn(ns.gameOrder), menu.perPage
+  Check("All shows every game, a page at a time", Count() == math.min(n, per), Count())
+  if n > per then
+    ns:MenuPage(1)
+    Check("...the rest on page 2", Count() == n - per, Count())
+    ns:MenuPage(-1)
+  end
+end
 Filter("cards")
 Check("Cards: the card games only", Count() == 6 and ns.menuRows.blackjack.shown and ns.menuRows.holdem.shown
   and not ns.menuRows.chess.shown and ns.db.menuFilter == "cards" and menu.filters.cards.mark.shown, Count())
@@ -28,8 +36,9 @@ Filter("luck")
 Check("Luck: the games of chance", ns.menuRows.slots.shown and ns.menuRows.roulette.shown and ns.menuRows.deathroll.shown
   and not ns.menuRows.blackjack.shown)
 Filter("party")
-Check("Party: Hangman, Mafia, Sketch & Guess", Count() == 3 and ns.menuRows.hangman.shown and ns.menuRows.mafia.shown
-  and ns.menuRows.sketch.shown, Count())
+Check("Party: Hangman, Mafia, Sketch & Guess, Odd Cow Out, Categories, Sketch Telephone", Count() == 6
+  and ns.menuRows.hangman.shown and ns.menuRows.mafia.shown and ns.menuRows.sketch.shown and ns.menuRows.oddcow.shown
+  and ns.menuRows.categories.shown and ns.menuRows.telephone.shown, Count())
 -- every game is under one of the kinds (none only under All)
 do
   local kinds, missing = { cards = true, board = true, luck = true, party = true }, {}
@@ -39,7 +48,7 @@ do
   Check("every game is under Cards, Board, Luck or Party", table.getn(missing) == 0, table.concat(missing, ","))
 end
 Filter("mp")
-Check("Multiplayer: every game you can play with your group", Count() == 11 and ns.menuRows.sketch.shown
+Check("Multiplayer: every game you can play with your group", Count() == 14 and ns.menuRows.sketch.shown
   and ns.menuRows.blackjack.shown and not ns.menuRows.keno.shown, Count())
 Filter("fav")
 Check("Favorites starts empty, with a word on how to add one", Count() == 0

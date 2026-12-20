@@ -57,7 +57,7 @@ local DEFAULT_STATS = { games = 0, wins = 0, answers = 0, points = 0 }
 local Game = {
     id = "categories",
     name = "Categories",
-    description = "One letter, six categories, and a clock. Unique answers score; the group throws out the bad ones.",
+    description = "One letter, six categories, a clock. Unique answers score double.",
     category = "party",
     multiplayer = true,
     icon = ART .. "CategoriesIcon",   -- painted (dev/art-src/make_game_icons.py)
@@ -762,8 +762,8 @@ function Game:Build(panel)
     room:Restore(db)
     room:BuildLobby(panel, {
         game = Game, felt = { 0.05, 0.07, 0.09, 1 },
-        info = "One letter, six categories, and a clock. Answers nobody else thought of score best; the group throws "
-            .. "out the bad ones. 2 to 10 players, free.",
+        info = "One letter, six categories and a clock. Answers nobody else thought of score double. "
+            .. "2 to 10 players, free.",
         alone = "Join a party or raid to play. Everyone needs CowCasino.",
         stats = function()
             local s = db.stats
