@@ -72,15 +72,12 @@ local Fmt = ns.Fmt
 local H = {}      -- this game's own pieces the kit calls (filled in at the end)
 local P = ns.PartyKit({ T = T, ui = ui, game = Game, tag = GAME_TAG, seats = NUM_SEATS,
     db = function() return db end, hooks = H })
-local Msg, MySeat, Me, IsMine, HasRemote, OpenSeats, SeatName =
-    P.Msg, P.MySeat, P.Me, P.IsMine, P.HasRemote, P.OpenSeats, P.SeatName
-local MarkSeat, MarkAll, Changed, RosterMsg, SendRoster, SendOffer, Broadcast =
-    P.MarkSeat, P.MarkAll, P.Changed, P.RosterMsg, P.SendRoster, P.SendOffer, P.Broadcast
-local StartClock, StopClock, HostTopUp, DoTopUp, RefreshTopUp =
-    P.StartClock, P.StopClock, P.HostTopUp, P.DoTopUp, P.RefreshTopUp
-local SetLobbyMessage, ClientCashOut, HostGone, JoinTable, ClientRoster =
-    P.SetLobbyMessage, P.ClientCashOut, P.HostGone, P.JoinTable, P.ClientRoster
-local SeatPlayer = P.SeatPlayer
+local Msg, MySeat, Me, IsMine, SeatName, MarkSeat =
+    P.Msg, P.MySeat, P.Me, P.IsMine, P.SeatName, P.MarkSeat
+local Changed, SendRoster, SendOffer, Broadcast, StartClock, StopClock =
+    P.Changed, P.SendRoster, P.SendOffer, P.Broadcast, P.StartClock, P.StopClock
+local DoTopUp, RefreshTopUp, SetLobbyMessage, ClientCashOut, SeatPlayer =
+    P.DoTopUp, P.RefreshTopUp, P.SetLobbyMessage, P.ClientCashOut, P.SeatPlayer
 local function Sound(key) ns:Sound(key) end
 
 local PHASE_CODE = { waiting = "w", betting = "b", insurance = "i", playing = "p", dealer = "d", settled = "s" }
@@ -133,12 +130,6 @@ local function NewSeat(kind, name, stack)
 end
 
 
-local function CurrentHand()
-    local p = T.seats[T.actor]
-    return p and p.hands[T.handIdx]
-end
-
--- Chips we'd hand back if this round were called off now.
 -- What this round did to your chips: hands plus insurance.
 local function RoundNet(p)
     local net = 0
@@ -579,7 +570,6 @@ function HostLeave()
         Refresh()
         return
     end
-    local stack = Me().stack
     Net:Send(Msg({ "X", T.tid }))
     db.host = nil
     ResetToLobby()
@@ -982,31 +972,7 @@ local function BuildTable(panel)
     ui.seats = {}
     for i = 1, NUM_SEATS do
         local s = { hands = {} }
-        s.frame = ns.CreateFrame("Frame", nil, t)
-        s.frame:SetWidth(SEAT_W); s.frame:SetHeight(176)
-        s.frame:SetPoint("TOPLEFT", t, "TOPLEFT", (i - 1) * (SEAT_W + SEAT_GAP), -108)
-        local bg = s.frame:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(s.frame)
-        bg:SetTexture(0, 0, 0, 0.25)
-        s.glow = s.frame:CreateTexture(nil, "BORDER")
-        s.glow:SetAllPoints(s.frame)
-        s.glow:SetTexture(1, 0.82, 0, 0.16)
-        s.glow:Hide()
-        -- portrait in the corner, name / stack / bet beside it
-        s.portrait = ns:CreatePortrait(s.frame, 28, 40)
-        s.portrait:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 2, -2)
-        s.name = s.frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        s.name:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 32, -3)
-        s.name:SetWidth(SEAT_W - 34)
-        s.name:SetJustifyH("LEFT")
-        s.stack = s.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        s.stack:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 32, -17)
-        s.stack:SetWidth(SEAT_W - 34)
-        s.stack:SetJustifyH("LEFT")
-        s.bet = s.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        s.bet:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 32, -30)
-        s.bet:SetWidth(SEAT_W - 34)
-        s.bet:SetJustifyH("LEFT")
+        P.BuildSeat(t, s, (i - 1) * (SEAT_W + SEAT_GAP), -108, SEAT_W, 176)
         for k = 1, 2 do
             local row = { cards = {}, y = -46 - (k - 1) * 64 }
             for c = 1, MAX_SHOWN do

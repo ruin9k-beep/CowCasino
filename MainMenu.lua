@@ -7,7 +7,6 @@ local FRAME_W, FRAME_H = 436, 440
 local INSET = 42            -- the menu and game pages sit this far in from the sides (clear of the totem poles)
 local GAME_INSET = 28       -- a game's area reaches closer, up to the poles' inner edge (380 across)
 local GAME_W = 352          -- the width most games are laid out for (centered in the wider area)
-local LIST_H = 318          -- room for the game list under the header
 local PAGER_H = 24          -- page buttons under the list, when the games need more than one page
 -- The game list is a grid of tiles (icon and name), 5 across and 4 down a
 -- page; the hovered game's description shows in a line under the grid (and

@@ -62,7 +62,8 @@ TESTS_BOTH = ["harness112", "intro_tests", "layout_tests", "lobby_tests", "menu_
               "race_cards_tests", "bj_layout_tests", "startup_tests", "craps_tests", "party_craps_tests",
               "plinko_crash_tests", "slots_features_tests", "hilo_tests", "dealer_tests", "draw_tests",
               "draw_party_tests", "videopoker_tests", "threecard_tests", "keno_tests", "deathroll_tests",
-              "board_rules_tests", "board_tests", "battleship_tests", "sketch_tests", "hangman_tests", "mafia_tests"]
+              "board_rules_tests", "board_tests", "battleship_tests", "sketch_tests", "hangman_tests", "mafia_tests",
+              "smoke_tests"]
 TESTS_FOREVER_ONLY = ["net_throttle_tests"]
 
 
