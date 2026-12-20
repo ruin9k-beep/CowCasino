@@ -40,6 +40,13 @@ One addon folder runs on two clients:
 - **Mafia**: the social deduction game for 5 to 30 players in a raid. Secret roles (Mafia, Godfather,
   Detective, Doctor, Vigilante, Bodyguard, Mayor, Jester, Townsfolk), night actions, day votes and
   lynches; the addon deals the roles and runs the clock while everyone talks in raid chat or voice
+- **Odd Cow Out**: everyone gets the same secret word except the Odd Cow, who only gets its category.
+  Take turns giving a short clue, then vote out who you think is faking it; a caught Odd Cow can still
+  steal the round by naming the word. 3 to 10 players, word packs or the host's own words
+- **Categories**: a letter and six categories each round; type an answer for each before the clock runs
+  out, then the group throws out the ones that don't fit. Answers nobody else gave score double. 2 to 10 players
+- **Sketch Telephone**: everyone writes something, the next player draws it, the next guesses what the
+  drawing shows, and so on round the group; at the end every chain is shown step by step. 3 to 8 players
 
 Party tables, party duels and party board games are free to join: everyone plays with the stack the host
 picks, and nobody's own chips are touched. Run short at a table and you can top back up to
