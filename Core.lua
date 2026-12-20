@@ -193,6 +193,9 @@ end
 --   name        shown on the menu
 --   description one short line under the name
 --   icon        texture path for the menu row
+--   category    the menu tab it's under: "cards", "board", "luck" or "party"
+--   multiplayer true if it can be played with your group (a blue border on
+--               the menu, and it's under the Multiplayer tab)
 --   Build(self, panel)   called once, the first time the game is opened
 --   OnShow(self)         optional, every time the game is opened
 --   OnHide(self)         optional, every time the player leaves the game
@@ -427,6 +430,11 @@ loader:SetScript("OnEvent", function()
         if refund > 0 then db.chips = db.chips + refund end
         db.pachinko = nil
     end
+
+    -- The menu's own game order, "Multiplayer games first" and the Recent tab
+    -- are gone (favorites and the filter tabs do that job): drop what they saved.
+    db.order, db.mpFirst, db.recent = nil, nil, nil
+    if db.menuFilter == "recent" then db.menuFilter = nil end
 
     ns:BuildMainFrame()
     ns:BuildMinimapButton()

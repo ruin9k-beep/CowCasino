@@ -29,7 +29,9 @@ local DEFAULT_STATS    = { rounds = 0, wins = 0, losses = 0, pushes = 0, blackja
 local Blackjack = {
     id = "blackjack",
     name = "Blackjack",
-    description = "Beat the dealer to 21. Double, split, insurance.\n|cff66ccffSupports Multiplayer|r",
+    description = "Beat the dealer to 21. Double, split, insurance.",
+    category = "cards",
+    multiplayer = true,
     icon = "Interface\\AddOns\\CowCasino\\Art\\BlackjackIcon",   -- painted (dev/art-src/make_game_icons.py)
     -- the dealer on top of the window (Dealer.lua)
     -- (the picture and name are the dealer picked in CowCasino Options)

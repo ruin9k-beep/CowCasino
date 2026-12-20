@@ -13,7 +13,9 @@ local ns = CowCasino.ns
 ns:RegisterGame(ns.NewPokerGame({
     id = "draw",
     name = "Five-Card Draw",
-    description = "Classic draw poker against four computer players.\n|cff66ccffSupports Multiplayer|r",
+    description = "Classic draw poker against four computer players.",
+    category = "cards",
+    multiplayer = true,
     icon = "Interface\\AddOns\\CowCasino\\Art\\DrawIcon",     -- painted (dev/art-src/make_game_icons.py)
     dealer = { idle = "Five cards each." },
     dbKey = "draw",

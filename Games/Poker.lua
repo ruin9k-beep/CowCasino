@@ -10,7 +10,9 @@ local ns = CowCasino.ns
 ns:RegisterGame(ns.NewPokerGame({
     id = "holdem",
     name = "Texas Hold'em",
-    description = "No-limit poker against three computer players.\n|cff66ccffSupports Multiplayer|r",
+    description = "No-limit poker against three computer players.",
+    category = "cards",
+    multiplayer = true,
     icon = "Interface\\AddOns\\CowCasino\\Art\\HoldemIcon",   -- painted (dev/art-src/make_game_icons.py)
     dealer = { idle = "Press Deal to start." },
     dbKey = "holdem",

@@ -57,6 +57,7 @@ local Game = {
     id = "roulette",
     name = "Roulette",
     description = "Single-zero wheel. Straight up pays 35 to 1.",
+    category = "luck",
     icon = "Interface\\AddOns\\CowCasino\\Art\\RouletteIcon",   -- painted (dev/art-src/make_game_icons.py)
 }
 

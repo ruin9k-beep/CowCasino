@@ -56,6 +56,8 @@ local Poker = {
     id = V.id,
     name = V.name,
     description = V.description,
+    category = V.category,
+    multiplayer = V.multiplayer,
     icon = V.icon,
     -- the dealer on top of the window (Dealer.lua): the one picked in Options
     dealer = V.dealer,

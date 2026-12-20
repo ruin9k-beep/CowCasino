@@ -175,6 +175,7 @@ local Slots = {
     id = "slots",
     name = "Slots",
     description = "Three slot machines: 3x3, 5x4 and 5x5 reels (pick in Options).",
+    category = "luck",
     icon = "Interface\\AddOns\\CowCasino\\Art\\SlotsIcon",   -- painted (dev/art-src/make_game_icons.py)
 }
 

@@ -32,6 +32,7 @@ local TCP = {
     id = "threecard",
     name = "Three Card Poker",
     description = "Three cards against the dealer's three. Play or fold, with a Pair Plus side bet.",
+    category = "cards",
     icon = "Interface\\AddOns\\CowCasino\\Art\\ThreeCardIcon",   -- painted (dev/art-src/make_game_icons.py)
     dealer = { idle = "The dealer needs Queen high or better." },
 }

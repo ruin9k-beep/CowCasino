@@ -77,65 +77,33 @@ function ns:SetScale(scale)
 end
 
 ---------------------------------------------------------------------------
--- Game order: your saved order, then any games added since (with the
--- multiplayer games first, if that's set in Options).
+-- What the menu shows: every game in the order it was registered (the .toc
+-- order), favorites first under All; the filter tabs pick by what each game
+-- declares (game.multiplayer, game.category).
 ---------------------------------------------------------------------------
--- A game is multiplayer if it says so (game.multiplayer), or its description
--- does ("Supports Multiplayer", "Party game").
-function ns:IsMultiplayer(game)
-    if not game then return false end
-    if game.multiplayer ~= nil then return game.multiplayer and true or false end
-    local d = game.description or ""
-    return string.find(d, "Multiplayer", 1, true) ~= nil or string.find(d, "Party game", 1, true) ~= nil
-end
+function ns:IsMultiplayer(game) return game ~= nil and game.multiplayer == true end
+function ns:GameCategory(game) return game and game.category end
 
-function ns:MenuOrder()
-    local out, seen = {}, {}
-    for _, id in ipairs(self.db.order or {}) do
-        if self.games[id] and not seen[id] then
-            table.insert(out, id)
-            seen[id] = true
-        end
-    end
-    for _, id in ipairs(self.gameOrder) do
-        if not seen[id] then table.insert(out, id) end
-    end
-    if self.db.mpFirst then
-        local mp, sp = {}, {}
-        for _, id in ipairs(out) do
-            if self:IsMultiplayer(self.games[id]) then table.insert(mp, id) else table.insert(sp, id) end
-        end
-        for _, id in ipairs(sp) do table.insert(mp, id) end
-        out = mp
-    end
-    return out
-end
-
--- The menu's filters (the tabs over the grid), and each game's kind.
+-- The menu's filters (the tabs over the grid). The categories are the
+-- values games give as game.category.
 ns.MENU_FILTERS = {
     { key = "all", label = "All", width = 34 },
     { key = "fav", label = "Favorites", width = 62 },
-    { key = "recent", label = "Recent", width = 50 },
     { key = "mp", label = "Multiplayer", width = 72 },
+    { key = "party", label = "Party", width = 44 },
     { key = "cards", label = "Cards", width = 44 },
     { key = "board", label = "Board", width = 44 },
     { key = "luck", label = "Luck", width = 40 },
 }
-local CATEGORY = {
-    blackjack = "cards", holdem = "cards", draw = "cards", hilo = "cards", videopoker = "cards", threecard = "cards",
-    checkers = "board", chess = "board", battleship = "board",
-    mines = "luck", slots = "luck", roulette = "luck", craps = "luck", plinko = "luck", crash = "luck", keno = "luck",
-    deathroll = "luck",
-}
-function ns:GameCategory(game) return game and (game.category or CATEGORY[game.id]) end
+local FILTER_KEYS = {}
+for _, f in ipairs(ns.MENU_FILTERS) do FILTER_KEYS[f.key] = true end
 
-local RECENT_MAX = 10
-function ns:NoteRecent(id)
-    local recent = self.db.recent or {}
-    for i = ns.getn(recent), 1, -1 do if recent[i] == id then table.remove(recent, i) end end
-    table.insert(recent, 1, id)
-    while ns.getn(recent) > RECENT_MAX do table.remove(recent) end
-    self.db.recent = recent
+-- The filter picked (anything saved that's no longer a tab, such as the old
+-- Recent, means All).
+function ns:MenuFilter()
+    local f = self.db.menuFilter
+    if f and FILTER_KEYS[f] then return f end
+    return "all"
 end
 
 function ns:IsFavorite(id) return self.db.favorites ~= nil and self.db.favorites[id] == true end
@@ -147,20 +115,15 @@ function ns:ToggleFavorite(id)
     self:LayoutMenu()
 end
 
--- The games the grid shows, in order: the filter picked (favorites first
--- under All; Recent is newest first).
+-- The games the grid shows, in order.
 function ns:MenuList()
-    local order, filter, out = self:MenuOrder(), self.db.menuFilter or "all", {}
-    if filter == "recent" then
-        for _, id in ipairs(self.db.recent or {}) do if self.games[id] then table.insert(out, id) end end
-        return out
-    end
+    local filter, out = self:MenuFilter(), {}
     if filter == "all" then
-        for _, id in ipairs(order) do if self:IsFavorite(id) then table.insert(out, id) end end
-        for _, id in ipairs(order) do if not self:IsFavorite(id) then table.insert(out, id) end end
+        for _, id in ipairs(self.gameOrder) do if self:IsFavorite(id) then table.insert(out, id) end end
+        for _, id in ipairs(self.gameOrder) do if not self:IsFavorite(id) then table.insert(out, id) end end
         return out
     end
-    for _, id in ipairs(order) do
+    for _, id in ipairs(self.gameOrder) do
         local g = self.games[id]
         if (filter == "fav" and self:IsFavorite(id)) or (filter == "mp" and self:IsMultiplayer(g))
             or self:GameCategory(g) == filter then
@@ -178,25 +141,14 @@ function ns:SetMenuFilter(key)
     self:LayoutMenu()
 end
 
-function ns:MoveGame(index, dir)
-    local order = self:MenuOrder()
-    local j = index + dir
-    if j < 1 or j > ns.getn(order) then return end
-    order[index], order[j] = order[j], order[index]
-    self.db.order = order
-    self:LayoutMenu()
-end
-
 ---------------------------------------------------------------------------
 -- Menu tiles
 ---------------------------------------------------------------------------
 local LEGEND = "|cffcca633Gold|r: single player     |cff59a6ffBlue|r: multiplayer     (hover a game for more)"
 
--- The description, on one line ("Supports Multiplayer" goes: the border says it).
+-- The description, on one line.
 local function ShortDescription(game)
-    local d = string.gsub(game.description or "", "\n?|cff%x%x%x%x%x%xSupports Multiplayer|r", "")
-    d = string.gsub(d, "\n", "  ")
-    return d
+    return (string.gsub(game.description or "", "\n", "  "))
 end
 
 local function CreateGameTile(parent, game)
@@ -249,10 +201,9 @@ local function CreateGameTile(parent, game)
 
     tile:SetScript("OnEnter", function()
         GameTooltip:SetOwner(tile, "ANCHOR_RIGHT")
+        -- the description is on the line under the grid; the tooltip has the game's state
         GameTooltip:SetText(game.name or game.id, 1, 0.82, 0)
-        GameTooltip:AddLine(ShortDescription(game), 1, 1, 1, 1)
-        if tile.multiplayer then GameTooltip:AddLine("Supports Multiplayer", 0.4, 0.8, 1) else GameTooltip:AddLine("Single player", 0.8, 0.65, 0.2) end
-        if tile.inPlay:IsShown() then GameTooltip:AddLine("In progress", 1, 0.6, 0.2) end
+        if tile.inPlay:IsShown() then GameTooltip:AddLine("Chips in play", 1, 0.6, 0.2) end
         if ns.Lobby then ns.Lobby:AddTooltipLines(game.id) end
         GameTooltip:AddLine(ns:IsFavorite(game.id) and "In Favorites (right-click to take it out)"
             or "Right-click to add to Favorites", 0.6, 0.6, 0.6)
@@ -296,7 +247,7 @@ function ns:LayoutMenu()
         ns.SetShown(tile.fav, self:IsFavorite(id))
     end
     -- the filter tabs, and a word when a filter has nothing in it
-    local filter = self.db.menuFilter or "all"
+    local filter = self:MenuFilter()
     for _, f in ipairs(ns.MENU_FILTERS) do
         local b = menu.filters and menu.filters[f.key]
         if b then
@@ -306,8 +257,7 @@ function ns:LayoutMenu()
         end
     end
     if menu.empty then
-        local word = (filter == "fav" and "Right-click a game to add it to Favorites.")
-            or (filter == "recent" and "The games you play show up here.") or ""
+        local word = (filter == "fav" and "Right-click a game to add it to Favorites.") or ""
         menu.empty:SetText(order[1] and "" or word)
     end
     local left = math.floor((menu.list:GetWidth() - (COLS * TILE_W + (COLS - 1) * TILE_GAP)) / 2)
@@ -342,7 +292,7 @@ end
 
 ---------------------------------------------------------------------------
 -- CowCasino options, in tabs: Display (window size, card art, the dealer, the window style),
--- Games (their order), Chat (table chat) and Chips (starting over).
+-- Party (table chat, pop-ups for group tables) and Chips (starting over).
 ---------------------------------------------------------------------------
 function ns:BuildOptionsPage(frame)
     local o = ns.CreateFrame("Frame", nil, frame)
@@ -360,8 +310,8 @@ function ns:BuildOptionsPage(frame)
     head:SetText("CowCasino Options")
 
     -- Tabs along the bottom; Done sits above them
-    local tabs = ns.UI.Tabs(o, { "Display", "Games", "Chat", "Chips" }, 4)
-    local disp, games, chat, chips = tabs.frames[1], tabs.frames[2], tabs.frames[3], tabs.frames[4]
+    local tabs = ns.UI.Tabs(o, { "Display", "Party", "Chips" }, 4)
+    local disp, chat, chips = tabs.frames[1], tabs.frames[2], tabs.frames[3]
     o.tabs = tabs
 
     -- Window scale, on one line: label, slider, value, 100%
@@ -405,60 +355,6 @@ function ns:BuildOptionsPage(frame)
         ns:SetScale(1)
         o:Refresh()
     end)
-
-    -- Game order
-    local orderLabel = games:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    local ROWS_Y = -62
-    orderLabel:SetPoint("TOPLEFT", o, "TOPLEFT", 12, -42)
-    orderLabel:SetText("Order of the games")
-    -- two columns, read down the left one first
-    local slots = {}
-    local perColumn = math.ceil(ns.getn(ns.gameOrder) / 2)
-    for i = 1, ns.getn(ns.gameOrder) do
-        local i = i   -- own copy for closures (Lua 5.0)
-        local col = (i > perColumn) and 1 or 0
-        local x = 8 + col * 166
-        local y = ROWS_Y - (i - 1 - col * perColumn) * 21
-        local text = games:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        text:SetPoint("TOPLEFT", o, "TOPLEFT", x, y - 5)
-        text:SetWidth(102)      -- (room for "12. Three Card Poker" on one line)
-        text:SetJustifyH("LEFT")
-        local up = ns.CreateFrame("Button", ns:NewName(), games, "UIPanelButtonTemplate")
-        up:SetWidth(26); up:SetHeight(20)
-        up:SetPoint("TOPLEFT", o, "TOPLEFT", x + 104, y)
-        up:SetText("Up")
-        up:SetScript("OnClick", function() ns:MoveGame(i, -1) end)
-        local down = ns.CreateFrame("Button", ns:NewName(), games, "UIPanelButtonTemplate")
-        down:SetWidth(34); down:SetHeight(20)
-        down:SetPoint("LEFT", up, "RIGHT", 1, 0)
-        down:SetText("Down")
-        down:SetScript("OnClick", function() ns:MoveGame(i, 1) end)
-        slots[i] = { text = text, up = up, down = down }
-    end
-    local mpFirst = ns.CreateFrame("CheckButton", ns:NewName(), games, "UICheckButtonTemplate")
-    mpFirst:SetWidth(24); mpFirst:SetHeight(24)
-    mpFirst:SetPoint("TOPLEFT", o, "TOPLEFT", 8, ROWS_Y - perColumn * 21 - 4)
-    mpFirst:SetScript("OnClick", function()
-        ns.db.mpFirst = this:GetChecked() and true or nil
-        ns:Sound("IG_MAINMENU_OPTION")
-        ns:LayoutMenu()
-    end)
-    local mpLabel = games:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    mpLabel:SetPoint("LEFT", mpFirst, "RIGHT", 2, 0)
-    mpLabel:SetText("Multiplayer games first")
-    o.mpFirst = mpFirst
-    -- pop-ups when someone in your group opens a table (Lobby.lua); invites always show
-    local popups = ns.CreateFrame("CheckButton", ns:NewName(), games, "UICheckButtonTemplate")
-    popups:SetWidth(24); popups:SetHeight(24)
-    popups:SetPoint("TOPLEFT", mpFirst, "BOTTOMLEFT", 0, 0)
-    popups:SetScript("OnClick", function()
-        ns.db.lobbyQuiet = (not this:GetChecked()) and true or nil
-        ns:Sound("IG_MAINMENU_OPTION")
-    end)
-    local popLabel = games:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    popLabel:SetPoint("LEFT", popups, "RIGHT", 2, 0)
-    popLabel:SetText("Pop-ups for tables your group opens")
-    o.lobbyPopups = popups
 
     -- Card art, shared by every card game (Cards.lua), with a small preview
     local artY = -82
@@ -604,15 +500,16 @@ function ns:BuildOptionsPage(frame)
     sideNext:SetText(">")
     sideNext:SetScript("OnClick", FlipSide)
 
-    local default = ns.CreateFrame("Button", ns:NewName(), games, "UIPanelButtonTemplate")
-    default:SetWidth(110); default:SetHeight(22)
-    default:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", 6, 34)
-    default:SetText("Default order")
-    default:SetScript("OnClick", function()
-        ns.db.order = nil
-        ns:LayoutMenu()
-        o:Refresh()
+    -- pop-ups when someone in your group opens a table (Lobby.lua); invites always show
+    local tablesY = chatY - 76
+    local tablesLabel = chat:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    tablesLabel:SetPoint("TOPLEFT", o, "TOPLEFT", 12, tablesY)
+    tablesLabel:SetText("Tables your group opens")
+    o.lobbyPopups = Check("Pop up when one opens (invites always do)", 14, tablesY - 16, function()
+        ns.db.lobbyQuiet = (not this:GetChecked()) and true or nil
+        ns:Sound("IG_MAINMENU_OPTION")
     end)
+
     local done = ns.CreateFrame("Button", ns:NewName(), o, "UIPanelButtonTemplate")
     done:SetWidth(90); done:SetHeight(22)
     done:SetPoint("BOTTOMRIGHT", o, "BOTTOMRIGHT", -6, 34)
@@ -629,7 +526,7 @@ function ns:BuildOptionsPage(frame)
     startText:SetWidth(328)
     startText:SetJustifyH("LEFT")
     startText:SetText("Start over empties your wallet and brings up the new-stack screen, just as running out "
-        .. "of chips does. A fresh stack starts the games' stats over. Your settings, art and game order stay.")
+        .. "of chips does. A fresh stack starts the games' stats over. Your settings, art and favorites stay.")
     startOver:SetPoint("TOP", o, "TOP", 0, -130)
     startOver:SetText("Start over")
     local armedAt, blockedAt
@@ -705,17 +602,8 @@ function ns:BuildOptionsPage(frame)
         slider:SetValue(ns.db.scale or 1)
         o.updating = nil
         scaleValue:SetText(math.floor((ns.db.scale or 1) * 100 + 0.5) .. "%")
-        o.mpFirst:SetChecked(ns.db.mpFirst and true or nil)
         o.lobbyPopups:SetChecked((not ns.db.lobbyQuiet) and true or nil)
         o.styleStep:Refresh()
-        local order = ns:MenuOrder()
-        local n = ns.getn(order)
-        for i, slot in ipairs(slots) do
-            local game = ns.games[order[i]]
-            slot.text:SetText(game and (i .. ". " .. (game.name or game.id)) or "")
-            ns.SetEnabled(slot.up, game ~= nil and i > 1)
-            ns.SetEnabled(slot.down, game ~= nil and i < n)
-        end
     end
     o:SetScript("OnShow", function() this:Refresh() end)
     return o
@@ -870,7 +758,7 @@ function ns:BuildMainFrame()
     menu.chips = menu:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     menu.chips:SetPoint("TOP", header, "BOTTOM", 0, -6)
 
-    -- the filter tabs: All, Favorites, Recent, Multiplayer and the kinds of game
+    -- the filter tabs: All, Favorites, Multiplayer and the kinds of game
     menu.filters = {}
     local tabsW = 0
     for _, f in ipairs(ns.MENU_FILTERS) do tabsW = tabsW + f.width end
@@ -1082,7 +970,7 @@ function ns:UpdateChipsDisplay()
     for _, p in ipairs(self:InPlay()) do if p.menuId then held[p.menuId] = true end end
     for id, row in pairs(self.menuRows or {}) do ns.SetShown(row.inPlay, held[id] == true) end
     if self.db.chips < 1 and next(held) then
-        text = text .. "  |cffff9933(more in play: see In progress)|r"
+        text = text .. "  |cffff9933(more in play: see the orange dots)|r"
     end
     self.frame.menu.chips:SetText(text)
 end
@@ -1133,7 +1021,6 @@ function ns:ShowMenu()
     if self.optionsPage then self.optionsPage:Hide() end
     self.frame.title:SetText("CowCasino")
     if ns.Lobby then ns.Lobby:UpdateWindow() end
-    if self.db.menuFilter == "recent" then self:LayoutMenu() end
     self:UpdateChipsDisplay()
 end
 
@@ -1164,7 +1051,6 @@ function ns:OpenGame(id)
     PlaceOptionsButton(game.panel, true)
 
     self.currentGame = id
-    self:NoteRecent(id)
     self.frame.menu:Hide()
     if self.optionsPage then self.optionsPage:Hide() end
     self.frame.gamePage:Show()

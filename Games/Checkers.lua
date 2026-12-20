@@ -7,7 +7,9 @@ local R = ns.CheckersRules
 local Checkers = ns.BoardKit.New({
     id = "checkers",
     name = "Checkers",
-    description = "Jump, crown and clear the board, vs the computer.\n|cff66ccffSupports Multiplayer|r",
+    description = "Jump, crown and clear the board, vs the computer.",
+    category = "board",
+    multiplayer = true,
     icon = "Interface\\AddOns\\CowCasino\\Art\\CheckersIcon",   -- painted (dev/art-src/make_game_icons.py)
     dealer = { idle = "Black moves first." },
     tag = "CK",

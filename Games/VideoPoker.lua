@@ -33,6 +33,7 @@ local VideoPoker = {
     id = "videopoker",
     name = "Video Poker",
     description = "Jacks or Better: hold the cards you like and draw for the rest.",
+    category = "cards",
     icon = "Interface\\AddOns\\CowCasino\\Art\\VideoPokerIcon",   -- painted (dev/art-src/make_game_icons.py)
 }
 

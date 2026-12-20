@@ -1,4 +1,4 @@
--- CowCasino options: window size and game order.
+-- CowCasino options: window size, the Party tab, and the game list's grid.
 local ADDON = arg[1]
 local H = dofile("harness.lua")
 local Check, Start, Visible, Find = H.Check, H.Start, H.Visible, H.Find
@@ -17,41 +17,19 @@ local function MenuOrder(e, n)
   return table.concat(out, ",")
 end
 local default = table.concat(ns.gameOrder, ",")
-Check("menu starts in the default order", MenuOrder(env, ns) == default, MenuOrder(env, ns))
+Check("the menu shows the games in the order they're registered", MenuOrder(env, ns) == default, MenuOrder(env, ns))
 Press(Find("Options"))
-Press(Find("Games"))
-Check("Options opens the CowCasino options", ns.optionsPage:IsShown() and Find("Default order") ~= nil)
-local ups, downs = All("Up"), All("Down")
-Check("one row per game", table.getn(ups) == table.getn(ns.gameOrder) and table.getn(downs) == table.getn(ns.gameOrder))
-Check("first can't go up, last can't go down", not ups[1].enabled and not downs[table.getn(downs)].enabled)
-Press(downs[1])      -- Blackjack down one
-local o = ns.gameOrder
-local swapped = {}
-for i = 1, table.getn(o) do swapped[i] = o[i] end
-swapped[1], swapped[2] = o[2], o[1]
-Check("Down moves a game down the menu", MenuOrder(env, ns) == table.concat(swapped, ","), MenuOrder(env, ns))
--- move the last game to the top
-for i = table.getn(o), 2, -1 do Press(All("Up")[i]) end
-local now = MenuOrder(env, ns)
-local last = o[table.getn(o)]
-Check("Up moves a game to the top", string.sub(now, 1, string.len(last)) == last, now)
-local found = false
-for _, f in ipairs(env.all) do if f.kind == "FontString" and Visible(f) and f.text == "1. " .. ns.games[last].name then found = true end end
-Check("the options list shows the new order", found)
-local saved = ns.db
-local env2, ns2 = Start(saved)
-Check("order is kept after a restart", MenuOrder(env2, ns2) == now, MenuOrder(env2, ns2))
--- a saved order missing a game (added later) still shows it, at the end
-local partial = {}
-for i = 1, table.getn(o) - 1 do partial[i] = o[i] end
-saved.order = partial
-local env3, ns3 = Start(saved)
-Check("games missing from a saved order go at the end", MenuOrder(env3, ns3) == default, MenuOrder(env3, ns3))
-saved.order = { "nosuchgame", o[3] }
-local env4, ns4 = Start(saved)
-Check("unknown games in a saved order are ignored", string.sub(MenuOrder(env4, ns4), 1, string.len(o[3])) == o[3])
-Press(Find("Default order"))
-Check("Default order puts it back", MenuOrder(env, ns) == default and ns.db.order == nil)
+Check("Options opens the CowCasino options, with no game order list", ns.optionsPage:IsShown() and Find("Default order") == nil
+  and Find("Up") == nil and ns.optionsPage.mpFirst == nil)
+Press(Find("Party"))
+Check("Party: the table chat settings and the group-table pop-ups", Visible(ns.optionsPage.lobbyPopups)
+  and ns.optionsPage.lobbyPopups.checked)
+ns.optionsPage.lobbyPopups.checked = nil   -- (a real click unticks the box before OnClick)
+env.Fire(ns.optionsPage.lobbyPopups, "OnClick", "LeftButton")
+Check("...unticking the pop-ups quiets them", ns.db.lobbyQuiet == true)
+ns.optionsPage.lobbyPopups.checked = true
+env.Fire(ns.optionsPage.lobbyPopups, "OnClick", "LeftButton")
+Check("...and ticking brings them back", ns.db.lobbyQuiet == nil)
 
 -- Window size
 Press(Find("Display"))
@@ -135,7 +113,6 @@ Check("opening a game closes the options", not ns.optionsPage:IsShown())
 do
   local menu = env.CowCasinoFrame.menu
   ns:ShowMenu()
-  ns.db.order = nil
   ns:LayoutMenu()
   local shown, xs, ys, fits = 0, {}, {}, true
   for _, tile in pairs(ns.menuRows) do
@@ -160,39 +137,20 @@ do
   Check("Sketch & Guess, Hangman and Mafia count as multiplayer", ns.menuRows.sketch.multiplayer
     and ns.menuRows.hangman.multiplayer and ns.menuRows.mafia.multiplayer)
   Check("under the grid, a key to the borders", string.find(menu.desc.text, "multiplayer") ~= nil)
+  local tipLines = {}
+  local tip = env.GameTooltip
+  tip.AddLine = function(_, text) table.insert(tipLines, tostring(text)) end
   env.Fire(mines, "OnEnter")
   Check("hovering a game: its description under the grid", string.find(menu.desc.text, "dodge the mines", 1, true) ~= nil)
-  Check("...and in a tooltip", env.GameTooltip:IsShown())
+  Check("...and a tooltip with its state, not the description again", env.GameTooltip:IsShown()
+    and tipLines[1] ~= nil and not string.find(table.concat(tipLines, "\n"), "dodge the mines", 1, true), table.concat(tipLines, " / "))
   env.Fire(mines, "OnLeave")
   Check("leaving it puts the key back", string.find(menu.desc.text, "multiplayer") ~= nil and not env.GameTooltip:IsShown())
   env.Fire(bj, "OnEnter")
-  Check("a multiplayer game's line drops the Supports Multiplayer tag (the border says it)",
+  Check("a multiplayer game's line is just its description (the border says multiplayer)",
     string.find(menu.desc.text, "Beat the dealer", 1, true) ~= nil and not string.find(menu.desc.text, "Supports", 1, true))
   env.Fire(bj, "OnLeave")
 
-  -- Multiplayer games first (Options > Games)
-  Press(Find("Options"))
-  Press(Find("Games"))
-  local box = ns.optionsPage.mpFirst
-  Check("Options > Games has a Multiplayer games first box, off", box ~= nil and Visible(box) and not box.checked)
-  box.checked = true            -- (a real click ticks the box before OnClick)
-  env.Fire(box, "OnClick", "LeftButton")
-  local order = ns:MenuOrder()
-  local firstSP
-  for i, id in ipairs(order) do if not ns:IsMultiplayer(ns.games[id]) then firstSP = firstSP or i end end
-  local after = true
-  for i, id in ipairs(order) do if i > (firstSP or 999) and ns:IsMultiplayer(ns.games[id]) then after = false end end
-  Check("ticked: every multiplayer game comes before the single player ones", ns.db.mpFirst and firstSP and firstSP > 1 and after)
-  local mpIds, spIds = {}, {}
-  for _, id in ipairs(ns.gameOrder) do
-    if ns:IsMultiplayer(ns.games[id]) then table.insert(mpIds, id) else table.insert(spIds, id) end
-  end
-  for _, id in ipairs(spIds) do table.insert(mpIds, id) end
-  Check("...each group keeping its own order, and the grid follows", table.concat(order, ",") == table.concat(mpIds, ",")
-    and MenuOrder(env, ns) == table.concat(mpIds, ","))
-  box.checked = nil
-  env.Fire(box, "OnClick", "LeftButton")
-  Check("unticked: back to the plain order", not ns.db.mpFirst and MenuOrder(env, ns) == table.concat(ns.gameOrder, ","))
   ns:OpenGame("blackjack")
 end
 -- the window style: Modern by default, Tauren in Options > Display
@@ -247,20 +205,20 @@ do
   end
   Check("every game has its own painted icon (64x64, 32-bit TGA)", table.getn(bad) == 0, table.concat(bad, "; "))
 end
--- multiplayer games say so (the menu turns it into a blue border); every
--- description fits the line under the grid
+-- multiplayer games say so with game.multiplayer (the menu turns it into a
+-- blue border), not in their description; every description fits the line
+-- under the grid
 do
-  local mp, bad = {}, {}
+  local bad = {}
   for _, id in ipairs(ns.gameOrder) do
     local d = ns.games[id].description or ""
-    local s = string.find(d, "\n|cff66ccffSupports Multiplayer|r", 1, true)
-    if s then mp[id] = true end
-    local first = string.sub(d, 1, (s or (string.find(d, "\n", 1, true) or 0)) - 1)
-    if s == nil and not string.find(d, "\n", 1, true) then first = d end
-    if string.len(first) > 90 then table.insert(bad, id .. " description too long") end
+    if string.find(d, "\n", 1, true) or string.find(d, "|c", 1, true) then table.insert(bad, id .. " description has a second line or color") end
+    if string.len(d) > 90 then table.insert(bad, id .. " description too long") end
   end
-  Check("Blackjack, Hold'em, Craps and Hangman say Supports Multiplayer on line two", mp.blackjack and mp.holdem and mp.craps
-    and mp.hangman and not mp.slots and not mp.hilo and table.getn(bad) == 0, table.concat(bad, "; "))
+  local g = ns.games
+  Check("Blackjack, Hold'em, Craps and Hangman are multiplayer; Slots and Hi-Lo aren't", g.blackjack.multiplayer and g.holdem.multiplayer
+    and g.craps.multiplayer and g.hangman.multiplayer and not g.slots.multiplayer and not g.hilo.multiplayer and table.getn(bad) == 0,
+    table.concat(bad, "; "))
 end
 -- Tabs: each page splits into Settings / Rules / Sounds, only the ones it has
 do
@@ -294,9 +252,9 @@ do
   ns.optionsPage:Show()
   local t = {}
   for _, b in ipairs(ns.optionsPage.tabs.buttons) do table.insert(t, b.text) end
-  Check("CowCasino options: Display, Games, Chat and Chips tabs", table.concat(t, ",") == "Display,Games,Chat,Chips", table.concat(t, ","))
+  Check("CowCasino options: Display, Party and Chips tabs", table.concat(t, ",") == "Display,Party,Chips", table.concat(t, ","))
   Press(Find("Chips"))
-  Check("Chips has Start over, and the game order is out of sight", Find("Start over") ~= nil and Find("Default order") == nil)
+  Check("Chips has Start over, and the pop-ups box is out of sight", Find("Start over") ~= nil and not Visible(ns.optionsPage.lobbyPopups))
   ns.optionsPage:Hide()
 end
 H.Done("OPTIONS")
