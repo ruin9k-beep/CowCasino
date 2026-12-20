@@ -570,7 +570,7 @@ function B:DrawBoards()
 end
 
 function B:Refresh()
-    local ui, S, db = self.ui, self.S, self.db
+    local ui, S = self.ui, self.S
     if not ui.board then return end
     ns:UpdateChipsDisplay()
     local g = S.game

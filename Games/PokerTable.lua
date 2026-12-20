@@ -2359,6 +2359,51 @@ local function BuildLobby(panel)
     intro.onHost = function() ui.party:Show() end
 end
 
+-- The raise sizing, action and between-hands rows, the same at both tables.
+local function BuildBettingRows(t)
+    -- Raise sizing
+    ui.raiseRow = ns.CreateFrame("Frame", nil, t)
+    ui.raiseRow:SetWidth(AREA_W); ui.raiseRow:SetHeight(22)
+    ui.raiseRow:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -284)
+    local sizes = {
+        { "-", 30, function() SetRaise(T.raiseTo - (IsShiftKeyDown() and 5 * BB or BB)) end },
+        { "+", 30, function() SetRaise(T.raiseTo + (IsShiftKeyDown() and 5 * BB or BB)) end },
+        { "Half pot", 76, function() PotRaise(0.5) end },
+        { "Pot", 56, function() PotRaise(1) end },
+        { "Max", 56, function() local me2 = Me(); SetRaise(me2.stack + me2.bet) end },
+    }
+    ui.sizeButtons = {}
+    local x = (AREA_W - (30 + 30 + 76 + 56 + 56 + 4 * 4)) / 2
+    for i, spec in ipairs(sizes) do
+        local b = MakeButton(ui.raiseRow, spec[1], spec[2], spec[3])
+        b:SetPoint("LEFT", ui.raiseRow, "LEFT", x, 0)
+        x = x + spec[2] + 4
+        ui.sizeButtons[i] = b
+    end
+
+    -- Actions
+    ui.actionRow = ns.CreateFrame("Frame", nil, t)
+    ui.actionRow:SetWidth(AREA_W); ui.actionRow:SetHeight(26)
+    ui.actionRow:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -312)
+    ui.fold = MakeButton(ui.actionRow, "Fold", 80, DoFold, 26)
+    ui.fold:SetPoint("LEFT", ui.actionRow, "LEFT", 10, 0)
+    ui.call = MakeButton(ui.actionRow, "Check", 110, DoCall, 26)
+    ui.call:SetPoint("LEFT", ui.fold, "RIGHT", 6, 0)
+    ui.raise = MakeButton(ui.actionRow, "Raise", 130, DoRaise, 26)
+    ui.raise:SetPoint("LEFT", ui.call, "RIGHT", 6, 0)
+
+    -- Between hands
+    ui.betweenRow = ns.CreateFrame("Frame", nil, t)
+    ui.betweenRow:SetWidth(AREA_W); ui.betweenRow:SetHeight(26)
+    ui.betweenRow:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -312)
+    ui.deal = MakeButton(ui.betweenRow, "Deal", 104, StartHand, 26)
+    ui.deal:SetPoint("LEFT", ui.betweenRow, "LEFT", 8, 0)
+    ui.leave = MakeButton(ui.betweenRow, "Leave table", 104, DoLeave, 26)
+    ui.leave:SetPoint("LEFT", ui.deal, "RIGHT", 6, 0)
+    ui.topUp = MakeButton(ui.betweenRow, "Top up", 120, DoTopUp, 26)    -- party tables (free)
+    ui.topUp:SetPoint("LEFT", ui.leave, "RIGHT", 6, 0)
+end
+
 local function BuildTableDraw(panel)
     local t = ns.CreateFrame("Frame", nil, panel)
     t:SetAllPoints(panel)
@@ -2449,47 +2494,7 @@ local function BuildTableDraw(panel)
     ui.drawButton:SetPoint("TOP", ui.drawRow, "TOP", 0, -24)
     ui.drawRow:Hide()
 
-    -- Raise sizing
-    ui.raiseRow = ns.CreateFrame("Frame", nil, t)
-    ui.raiseRow:SetWidth(AREA_W); ui.raiseRow:SetHeight(22)
-    ui.raiseRow:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -284)
-    local sizes = {
-        { "-", 30, function() SetRaise(T.raiseTo - (IsShiftKeyDown() and 5 * BB or BB)) end },
-        { "+", 30, function() SetRaise(T.raiseTo + (IsShiftKeyDown() and 5 * BB or BB)) end },
-        { "Half pot", 76, function() PotRaise(0.5) end },
-        { "Pot", 56, function() PotRaise(1) end },
-        { "Max", 56, function() local me2 = Me(); SetRaise(me2.stack + me2.bet) end },
-    }
-    ui.sizeButtons = {}
-    local x = (AREA_W - (30 + 30 + 76 + 56 + 56 + 4 * 4)) / 2
-    for i, spec in ipairs(sizes) do
-        local b = MakeButton(ui.raiseRow, spec[1], spec[2], spec[3])
-        b:SetPoint("LEFT", ui.raiseRow, "LEFT", x, 0)
-        x = x + spec[2] + 4
-        ui.sizeButtons[i] = b
-    end
-
-    -- Actions
-    ui.actionRow = ns.CreateFrame("Frame", nil, t)
-    ui.actionRow:SetWidth(AREA_W); ui.actionRow:SetHeight(26)
-    ui.actionRow:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -312)
-    ui.fold = MakeButton(ui.actionRow, "Fold", 80, DoFold, 26)
-    ui.fold:SetPoint("LEFT", ui.actionRow, "LEFT", 10, 0)
-    ui.call = MakeButton(ui.actionRow, "Check", 110, DoCall, 26)
-    ui.call:SetPoint("LEFT", ui.fold, "RIGHT", 6, 0)
-    ui.raise = MakeButton(ui.actionRow, "Raise", 130, DoRaise, 26)
-    ui.raise:SetPoint("LEFT", ui.call, "RIGHT", 6, 0)
-
-    -- Between hands
-    ui.betweenRow = ns.CreateFrame("Frame", nil, t)
-    ui.betweenRow:SetWidth(AREA_W); ui.betweenRow:SetHeight(26)
-    ui.betweenRow:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -312)
-    ui.deal = MakeButton(ui.betweenRow, "Deal", 104, StartHand, 26)
-    ui.deal:SetPoint("LEFT", ui.betweenRow, "LEFT", 8, 0)
-    ui.leave = MakeButton(ui.betweenRow, "Leave table", 104, DoLeave, 26)
-    ui.leave:SetPoint("LEFT", ui.deal, "RIGHT", 6, 0)
-    ui.topUp = MakeButton(ui.betweenRow, "Top up", 120, DoTopUp, 26)    -- party tables (free)
-    ui.topUp:SetPoint("LEFT", ui.leave, "RIGHT", 6, 0)
+    BuildBettingRows(t)
 end
 
 -- Hold'em: three opponents across the top, the board, and your two cards.
@@ -2558,48 +2563,7 @@ local function BuildTableHoldem(panel)
     me.portrait:SetPoint("TOPLEFT", me.frame, "TOPLEFT", 5, -4)
     ui.seats[1] = me
 
-
-    -- Raise sizing
-    ui.raiseRow = ns.CreateFrame("Frame", nil, t)
-    ui.raiseRow:SetWidth(AREA_W); ui.raiseRow:SetHeight(22)
-    ui.raiseRow:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -284)
-    local sizes = {
-        { "-", 30, function() SetRaise(T.raiseTo - (IsShiftKeyDown() and 5 * BB or BB)) end },
-        { "+", 30, function() SetRaise(T.raiseTo + (IsShiftKeyDown() and 5 * BB or BB)) end },
-        { "Half pot", 76, function() PotRaise(0.5) end },
-        { "Pot", 56, function() PotRaise(1) end },
-        { "Max", 56, function() local me2 = Me(); SetRaise(me2.stack + me2.bet) end },
-    }
-    ui.sizeButtons = {}
-    local x = (AREA_W - (30 + 30 + 76 + 56 + 56 + 4 * 4)) / 2
-    for i, spec in ipairs(sizes) do
-        local b = MakeButton(ui.raiseRow, spec[1], spec[2], spec[3])
-        b:SetPoint("LEFT", ui.raiseRow, "LEFT", x, 0)
-        x = x + spec[2] + 4
-        ui.sizeButtons[i] = b
-    end
-
-    -- Actions
-    ui.actionRow = ns.CreateFrame("Frame", nil, t)
-    ui.actionRow:SetWidth(AREA_W); ui.actionRow:SetHeight(26)
-    ui.actionRow:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -312)
-    ui.fold = MakeButton(ui.actionRow, "Fold", 80, DoFold, 26)
-    ui.fold:SetPoint("LEFT", ui.actionRow, "LEFT", 10, 0)
-    ui.call = MakeButton(ui.actionRow, "Check", 110, DoCall, 26)
-    ui.call:SetPoint("LEFT", ui.fold, "RIGHT", 6, 0)
-    ui.raise = MakeButton(ui.actionRow, "Raise", 130, DoRaise, 26)
-    ui.raise:SetPoint("LEFT", ui.call, "RIGHT", 6, 0)
-
-    -- Between hands
-    ui.betweenRow = ns.CreateFrame("Frame", nil, t)
-    ui.betweenRow:SetWidth(AREA_W); ui.betweenRow:SetHeight(26)
-    ui.betweenRow:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -312)
-    ui.deal = MakeButton(ui.betweenRow, "Deal", 104, StartHand, 26)
-    ui.deal:SetPoint("LEFT", ui.betweenRow, "LEFT", 8, 0)
-    ui.leave = MakeButton(ui.betweenRow, "Leave table", 104, DoLeave, 26)
-    ui.leave:SetPoint("LEFT", ui.deal, "RIGHT", 6, 0)
-    ui.topUp = MakeButton(ui.betweenRow, "Top up", 120, DoTopUp, 26)    -- party tables (free)
-    ui.topUp:SetPoint("LEFT", ui.leave, "RIGHT", 6, 0)
+    BuildBettingRows(t)
 end
 
 local BuildTable = HOLDEM and BuildTableHoldem or BuildTableDraw

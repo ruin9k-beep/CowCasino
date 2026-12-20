@@ -337,7 +337,6 @@ local S = { rolling = false, results = {} }
 
 local Fmt = ns.Fmt
 
-local Fill = ns.UI.Fill
 
 local function SetStatus(text, r, g, b) ns.UI.SetStatus(ui.status, text, r, g, b, Craps) end
 

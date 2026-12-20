@@ -11,7 +11,6 @@ local ns = CowCasino.ns
 
 local AREA_W      = 352
 local MIN_BET, MAX_BET = 5, 1000
-local CHIP_VALUES = { 5, 25, 100, 500 }
 local ROW_CHOICES = { 8, 12, 16 }
 local RISKS       = { "Low", "Medium", "High" }
 local MAX_BALLS   = 200      -- in the air at once
@@ -64,7 +63,6 @@ local last = {}       -- recent results, newest first: { mult = }
 
 local Fmt = ns.Fmt
 
-local Fill = ns.UI.Fill
 
 local function FmtMult(m)
     if m >= 1000 then return math.floor(m / 1000) .. "k" end
@@ -174,7 +172,6 @@ Refresh = function()
     ui.stats:SetText(StatsText())
 end
 
-local function AddBet(amount) kit:AddBet(amount) end
 
 local function Step(list, current, dir)
     local idx = 1

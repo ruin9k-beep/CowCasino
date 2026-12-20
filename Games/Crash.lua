@@ -11,7 +11,6 @@ local ns = CowCasino.ns
 
 local AREA_W      = 352
 local MIN_BET, MAX_BET = 5, 1000
-local CHIP_VALUES = { 5, 25, 100, 500 }
 local HOUSE_EDGE  = 0.01
 local GROWTH      = 0.09          -- the multiplier is e^(GROWTH * seconds)
 local MAX_CRASH   = 10000
@@ -143,7 +142,6 @@ Refresh = function()
     ui.stats:SetText(StatsText())
 end
 
-local function AddBet(amount) kit:AddBet(amount) end
 
 local function StepAuto(dir)
     local idx = 1

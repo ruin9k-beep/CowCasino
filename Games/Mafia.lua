@@ -104,12 +104,6 @@ end
 ---------------------------------------------------------------------------
 -- The host
 ---------------------------------------------------------------------------
-local function Encode(t, n, default)
-    local out = {}
-    for s = 1, n do table.insert(out, t[s] or default) end
-    return table.concat(out)
-end
-
 local function State()
     local left = G.deadline and math.max(0, math.floor(G.deadline - GetTime() + 0.5)) or 0
     local alive, shown, votes = {}, {}, {}

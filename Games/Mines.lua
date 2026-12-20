@@ -13,7 +13,6 @@ local TILE_GAP   = 4
 local AREA_W     = 352
 local HOUSE_EDGE = 0.01
 local MIN_BET, MAX_BET = 5, 1000
-local CHIP_VALUES = { 5, 25, 100, 500 }
 
 -- Icon choices for gems and mines, picked in Options. Every icon name was
 -- checked on warcraft.wiki.gg. Other addons can add more with
@@ -90,7 +89,6 @@ local last     -- the board that just ended: { board, revealed, hit }
 local function Sound(key) ns:Sound(key) end
 
 
-local Fill = ns.UI.Fill
 
 local function Round2(n)
     return math.floor(n * 100 + 0.5) / 100
@@ -317,7 +315,6 @@ local function StartGame()
     Refresh()
 end
 
-local function AddBet(amount) kit:AddBet(amount) end
 
 local function ChangeMines(delta)
     if db.active then return end

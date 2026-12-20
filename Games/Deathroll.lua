@@ -65,7 +65,6 @@ local function Say(event, vars, fallback, quiet)
     if ns.Dealer then ns.Dealer:React(Deathroll, event, vars, nil, fallback, quiet) end
 end
 
-local function NewId() return tostring(math.random(100000, 999999)) end
 
 ---------------------------------------------------------------------------
 -- The game's own roll message ("Bob rolls 57 (1-100)") as a pattern
