@@ -42,7 +42,9 @@ local DEFAULT_SETTINGS = { time = 80, each = 2, packs = "ecl", custom = false }
 local Game = {
     id = "sketch",
     name = "Sketch & Guess",
-    description = "Draw the secret word while your group races to guess it.\n|cff66ccffParty game|r",
+    description = "Draw the secret word while your group races to guess it.",
+    category = "party",
+    multiplayer = true,
     icon = ART .. "SketchIcon",   -- painted (dev/art-src/make_game_icons.py)
     wide = true,
 }

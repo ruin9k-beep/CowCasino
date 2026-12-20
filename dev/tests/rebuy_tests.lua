@@ -108,7 +108,7 @@ local env4, ns4 = Start(nil, function(n) end)
 local base4 = ns4.db.chips
 local env5, ns5 = Start({ chips = 300, pachinko = { tray = 40, inFlight = 2, held = 3 }, order = { "pachinko", "slots" } })
 Check("an old save's pachinko balls (40 + 2 in flight) become 42 chips", ns5.db.chips == 342 and ns5.db.pachinko == nil, ns5.db.chips)
-Check("an old saved order naming pachinko still works", ns5:MenuOrder()[1] == "slots" and ns5.games.pachinko == nil)
+Check("...and the old saved order naming it is dropped", ns5.db.order == nil and ns5.games.pachinko == nil)
 
 
 -- A fresh stack resets every game's stats
@@ -181,10 +181,10 @@ ns7:OpenGame("mines")
 Click7(Btn7("Bet 25"))
 local before7 = ns7.db.chips
 ns7:ShowMenu()
-Check("the menu marks Mines In progress", ns7.menuRows.mines.inPlay:IsShown() and not ns7.menuRows.slots.inPlay:IsShown())
+Check("the menu marks Mines with chips in play", ns7.menuRows.mines.inPlay:IsShown() and not ns7.menuRows.slots.inPlay:IsShown())
 ns7.db.chips = 0                          -- the rest lost somewhere else
 ns7:UpdateChipsDisplay()
-Check("out of chips with a board open: the menu says more is in play", string.find(ns7.frame.menu.chips.text, "In progress", 1, true) ~= nil
+Check("out of chips with a board open: the menu says more is in play", string.find(ns7.frame.menu.chips.text, "orange dots", 1, true) ~= nil
   and not ns7.rebuyPage:IsShown(), ns7.frame.menu.chips.text)
 Check("StartOver on its own still refuses while chips are in play", ns7:StartOver() == false and ns7.db.mines.active ~= nil)
 Click7(Btn7("Options"))
@@ -195,7 +195,7 @@ Check("one click asks to confirm", so.text == "Click again to confirm" and ns7.d
 Click7(so)
 Check("two clicks give up the board and bring up a fresh stack", ns7.db.mines.active == nil and ns7.rebuyPage:IsVisible())
 Click7(Btn7("1,000 chips"))
-Check("...1,000 chips, and Mines is no longer In progress", ns7.db.chips == 1000 and not ns7.menuRows.mines.inPlay:IsShown())
+Check("...1,000 chips, and Mines no longer has chips in play", ns7.db.chips == 1000 and not ns7.menuRows.mines.inPlay:IsShown())
 
 -- a seat at Hold'em with an empty stack holds no chips
 ns7:OpenGame("holdem")

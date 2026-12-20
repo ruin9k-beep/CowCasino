@@ -25,13 +25,10 @@ local function Press(text) local b = assert(Find(text), "no " .. text); assert(b
 local function Tick(sec) for _ = 1, math.floor(sec * 10 + 0.5) do env.CLOCK = env.CLOCK + 0.1; for _, o in ipairs(env.all) do if o.shown and o.scripts.OnUpdate and not o.parent then env.Fire(o, "OnUpdate", 0.1) end end end end
 
 local names = {}
-for _, id in ipairs(ns:MenuOrder()) do table.insert(names, ns.games[id].name) end
+for _, id in ipairs(ns:MenuList()) do table.insert(names, ns.games[id].name) end
 local list = table.concat(names, ", ")
 Check("one Blackjack in the menu, no separate Party Blackjack", not string.find(list, "Party Blackjack", 1, true)
   and string.find(list, "Blackjack", 1, true) ~= nil, list)
-ns.db.order = { "partybj", "roulette" }
-Check("an old saved order naming Party Blackjack still works", ns:MenuOrder()[1] == "roulette")
-ns.db.order = nil
 
 ns:OpenGame("blackjack")
 local party = ns.PartyBlackjack

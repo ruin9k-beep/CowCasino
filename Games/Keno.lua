@@ -39,6 +39,7 @@ local Keno = {
     id = "keno",
     name = "Keno",
     description = "Pick up to ten numbers; twenty are drawn. The more you catch, the more it pays.",
+    category = "luck",
     icon = "Interface\\AddOns\\CowCasino\\Art\\KenoIcon",   -- painted (dev/art-src/make_game_icons.py)
 }
 

@@ -301,7 +301,9 @@ Rules.SPOTS[6].help = "One roll. A 2, 3 or 12 pays 7:1."
 local Craps = {
     id = "craps",
     name = "Craps",
-    description = "Roll the dice: Pass Line, odds, Field and more.\n|cff66ccffSupports Multiplayer|r",
+    description = "Roll the dice: Pass Line, odds, Field and more.",
+    category = "luck",
+    multiplayer = true,
     icon = "Interface\\AddOns\\CowCasino\\Art\\CrapsIcon",   -- painted dice (1.12 has no dice icon)
     -- the dealer on top of the window (Dealer.lua), solo and at party tables
     dealer = { idle = "Place your bets and roll." },

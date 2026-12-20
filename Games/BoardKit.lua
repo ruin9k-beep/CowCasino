@@ -1374,6 +1374,7 @@ end
 function Kit.New(def, class)
     local game = setmetatable({
         id = def.id, name = def.name, description = def.description, icon = def.icon, dealer = def.dealer,
+        category = def.category, multiplayer = def.multiplayer,
         def = def, ui = {}, S = { offers = {} }, wide = true,
         cols = def.cols or 8, rows = def.rows or 8, sq = def.sq or SQ,
     }, class or Kit)

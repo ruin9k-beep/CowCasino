@@ -7,7 +7,9 @@ local R = ns.ChessRules
 local Chess = ns.BoardKit.New({
     id = "chess",
     name = "Chess",
-    description = "The full game, vs the computer or a friend.\n|cff66ccffSupports Multiplayer|r",
+    description = "The full game, vs the computer or a friend.",
+    category = "board",
+    multiplayer = true,
     icon = "Interface\\AddOns\\CowCasino\\Art\\ChessIcon",   -- painted (dev/art-src/make_game_icons.py)
     dealer = { idle = "Play the computer, or someone in your group." },
     tag = "CS",

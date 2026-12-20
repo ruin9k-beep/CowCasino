@@ -42,7 +42,9 @@ local DEFAULT_SET = { mafia = "auto", specials = "GDHVBY", day = 120, night = 30
 local Game = {
     id = "mafia",
     name = "Mafia",
-    description = "Secret roles, night kills and day votes, for 5 to 30 players.\n|cff66ccffParty game|r",
+    description = "Secret roles, night kills and day votes, for 5 to 30 players.",
+    category = "party",
+    multiplayer = true,
     icon = ART .. "MafiaIcon",   -- painted (dev/art-src/make_game_icons.py)
     wide = true,
 }

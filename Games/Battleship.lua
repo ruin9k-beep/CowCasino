@@ -843,7 +843,9 @@ end
 local Battleship = Kit.New({
     id = "battleship",
     name = "Battleship",
-    description = "Hide your fleet, then hunt theirs down.\n|cff66ccffSupports Multiplayer|r",
+    description = "Hide your fleet, then hunt theirs down.",
+    category = "board",
+    multiplayer = true,
     icon = "Interface\\AddOns\\CowCasino\\Art\\BattleshipIcon",   -- painted (dev/art-src/make_game_icons.py)
     dealer = { idle = "Hide your fleet, then sink theirs." },
     tag = "BS",
