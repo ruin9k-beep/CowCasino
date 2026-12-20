@@ -231,7 +231,7 @@ function ns.PartyKit(K)
     -- The lobby's messages (asking for tables, offers, a table closing).
     -- True when the message is handled and needs nothing more.
     function P.LobbyMessage(sender, f)
-        local kind, tid = f[2], f[3]
+        local kind = f[2]
         if kind == "X" then
             T.offers[sender] = nil
             if T.joining and T.joining.host == sender then
@@ -506,6 +506,34 @@ function ns.PartyKit(K)
                 end
             end
         end)
+    end
+
+    -- A seat at the table (s gets frame, glow, portrait, name, stack and bet):
+    -- a dark backing, a glow for whoever's up, the portrait in the corner and
+    -- name / stack / bet lines beside it. The game adds the rest.
+    function P.BuildSeat(t, s, x, y, width, height)
+        s.frame = ns.CreateFrame("Frame", nil, t)
+        s.frame:SetWidth(width); s.frame:SetHeight(height)
+        s.frame:SetPoint("TOPLEFT", t, "TOPLEFT", x, y)
+        local bg = s.frame:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(s.frame)
+        bg:SetTexture(0, 0, 0, 0.25)
+        s.glow = s.frame:CreateTexture(nil, "BORDER")
+        s.glow:SetAllPoints(s.frame)
+        s.glow:SetTexture(1, 0.82, 0, 0.16)
+        s.glow:Hide()
+        s.portrait = ns:CreatePortrait(s.frame, 28, 40)
+        s.portrait:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 2, -2)
+        local function Line(font, top)
+            local fs = s.frame:CreateFontString(nil, "OVERLAY", font)
+            fs:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 32, top)
+            fs:SetWidth(width - 34)
+            fs:SetJustifyH("LEFT")
+            return fs
+        end
+        s.name = Line("GameFontNormalSmall", -3)
+        s.stack = Line("GameFontHighlightSmall", -17)
+        s.bet = Line("GameFontHighlightSmall", -30)
     end
 
     -- Building: saved settings, the felt, the lobby, and a table that didn't

@@ -33,7 +33,6 @@ local TIMES        = { 30, 45, 60, 80, 100, 120, 150, 180 }
 local EACH         = { 1, 2, 3, 4 }
 local REVEAL_TIME  = 5       -- seconds the word stays up after a turn
 local LOG_LINES    = 10
-local ROWS         = 4       -- games listed in the lobby
 local GUESS_POINTS, ART_POINTS = 2, 1
 local ART = "Interface\\AddOns\\CowCasino\\Art\\"
 
@@ -147,11 +146,6 @@ local function SendOffer() room:Offer() end
 ---------------------------------------------------------------------------
 -- Host: running the game
 ---------------------------------------------------------------------------
-local function HostRoom()
-    if S.practice then return end
-    if room:Host() then ns:Sound("IG_MAINMENU_OPTION") end
-end
-
 -- (the room just opened)
 local function OnHost()
     S.phase, S.turn, S.drawer, S.deadline, S.mask, S.winner = "w", 0, nil, nil, nil, nil
@@ -331,7 +325,6 @@ function Game.ToLobby(message)
     end
 end
 
-local function Join(host, tid) room:Join(host, tid) end
 local function ClientLeave() room:Leave() end
 
 -- The host's state (S;tid;...: fields from f[4]).
