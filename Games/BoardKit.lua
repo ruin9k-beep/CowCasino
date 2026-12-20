@@ -60,10 +60,8 @@ Kit.STAKES, Kit.THINK_PAUSE, Kit.PING_EVERY = STAKES, THINK_PAUSE, PING_EVERY
 local EXTRA_SOUNDS = { { key = "move", label = "The other side moves", default = "tick" } }
 local DEFAULT_STATS = { games = 0, wins = 0, losses = 0, draws = 0, partyGames = 0, wagered = 0, won = 0, biggestWin = 0 }
 
-local Fill = ns.UI.Fill
 local MakeButton = ns.UI.Button
 local Fmt = ns.Fmt
-local function NewId() return tostring(math.random(100000, 999999)) end
 
 ---------------------------------------------------------------------------
 -- Positions from a list of moves

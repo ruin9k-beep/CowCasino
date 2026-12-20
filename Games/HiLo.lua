@@ -12,7 +12,6 @@ local ns = CowCasino.ns
 
 local AREA_W      = 352
 local MIN_BET, MAX_BET = 5, 1000
-local CHIP_VALUES = { 5, 25, 100, 500 }
 local HOUSE_EDGE  = 0.01
 local MAX_MULT    = 10000       -- a game cashes itself out here
 local HISTORY     = 9           -- small cards shown along the trail
@@ -150,7 +149,6 @@ end
 ---------------------------------------------------------------------------
 -- Playing
 ---------------------------------------------------------------------------
-local function AddBet(amount) kit:AddBet(amount) end
 
 local function Start()
     if db.active or db.bet < MIN_BET then return end
