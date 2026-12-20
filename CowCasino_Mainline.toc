@@ -69,3 +69,6 @@ Games\Sketch.lua
 Games\Hangman.lua
 Games\MafiaRules.lua
 Games\Mafia.lua
+Games\OddCow.lua
+Games\Categories.lua
+Games\Telephone.lua

@@ -523,11 +523,85 @@ def mafia():
     return frame(img)
 
 
+def oddcow():
+    img = backdrop((96, 150, 70, 255), (26, 50, 20, 255))
+    def heads(d, o, c=None):
+        for cx, cy, r in ((130, 300, 72), (256, 250, 80), (382, 300, 72)):
+            d.ellipse((cx - r + o[0], cy - r + o[1], cx + r + o[0], cy + r + o[1]), fill=c or IVORY)
+    shadow(img, lambda sd, o, c: heads(sd, o, c))
+    d = ImageDraw.Draw(img)
+    heads(d, (0, 0))
+    # three cows: two spotted alike, the middle one the odd one out (orange spots, a question mark)
+    for cx, cy, r in ((130, 300, 72), (382, 300, 72)):
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=INK, width=6)
+        d.ellipse((cx - 40, cy - 46, cx - 2, cy - 12), fill=INK)
+        d.ellipse((cx + 12, cy + 6, cx + 50, cy + 40), fill=INK)
+        d.ellipse((cx - 30, cy + 28, cx + 30, cy + 62), fill=(236, 170, 170, 255), outline=INK, width=4)   # muzzle
+    cx, cy, r = 256, 250, 80
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=INK, width=6)
+    d.ellipse((cx - 50, cy - 52, cx - 8, cy - 14), fill=(220, 110, 30, 255))
+    d.ellipse((cx + 18, cy - 10, cx + 58, cy + 30), fill=(220, 110, 30, 255))
+    for hx in (-56, 56):                                                                            # horns
+        d.polygon([(cx + hx - 14, cy - 62), (cx + hx + 14, cy - 62), (cx + hx * 1.5, cy - 112)], fill=GOLD, outline=DARKGOLD)
+    d.text((cx - 22, cy + 70), "?", fill=GOLD, font=ImageFont.truetype(SERIF, 110), stroke_width=4, stroke_fill=DARKGOLD)
+    return frame(img)
+
+
+def categories():
+    img = backdrop((70, 110, 160, 255), (16, 28, 52, 255))
+    sheet = [(96, 84), (380, 84), (380, 440), (96, 440)]
+    shadow(img, lambda sd, o, c: sd.polygon([(x + o[0], y + o[1]) for x, y in sheet], fill=c))
+    d = ImageDraw.Draw(img)
+    d.polygon(sheet, fill=(246, 240, 224, 255), outline=(120, 100, 70, 255))
+    for i in range(5):                                       # the list: lines with a tick or a cross
+        y = 168 + i * 56
+        d.line([(150, y), (330 if i % 2 else 300, y)], fill=(70, 70, 90, 255), width=10)
+        if i in (0, 2, 3):
+            d.line([(110, y - 6), (122, y + 6), (138, y - 14)], fill=(40, 150, 50, 255), width=8)
+        else:
+            d.line([(112, y - 12), (136, y + 10)], fill=(200, 40, 30, 255), width=8)
+            d.line([(136, y - 12), (112, y + 10)], fill=(200, 40, 30, 255), width=8)
+    # the round's letter, on a gold tile
+    tile = (300, 300, 470, 470)
+    shadow(img, lambda sd, o, c: sd.rounded_rectangle((tile[0] + o[0], tile[1] + o[1], tile[2] + o[0], tile[3] + o[1]), radius=26, fill=c))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle(tile, radius=26, fill=GOLD, outline=DARKGOLD, width=8)
+    d.text((385, 388), "B", fill=INK, font=ImageFont.truetype(SERIF, 130), anchor="mm")
+    return frame(img)
+
+
+def telephone():
+    img = backdrop((150, 90, 150, 255), (40, 20, 44, 255))
+    # two sheets: words on one, the doodle they became on the other, a dashed arrow between
+    left = [(60, 120), (236, 100), (252, 300), (76, 320)]
+    right = [(270, 210), (452, 226), (440, 430), (258, 414)]
+    for sh in (left, right):
+        shadow(img, lambda sd, o, c, sh=sh: sd.polygon([(x + o[0], y + o[1]) for x, y in sh], fill=c))
+    d = ImageDraw.Draw(img)
+    for sh in (left, right):
+        d.polygon(sh, fill=(246, 240, 224, 255), outline=(120, 100, 70, 255))
+    for i in range(3):
+        y = 160 + i * 44
+        d.line([(96, y + 6 - i * 2), (210 - i * 26, y - 6 - i * 2)], fill=INK, width=12)
+    # the doodle: a cow-ish face with wings
+    d.ellipse((310, 268, 410, 368), outline=INK, width=9)
+    d.ellipse((336, 300, 350, 314), fill=INK); d.ellipse((370, 300, 384, 314), fill=INK)
+    d.arc((334, 316, 388, 352), 20, 160, fill=(200, 30, 24, 255), width=7)
+    d.line([(312, 300), (282, 270), (310, 288)], fill=(40, 90, 200, 255), width=8, joint="curve")
+    d.line([(408, 300), (438, 270), (410, 288)], fill=(40, 90, 200, 255), width=8, joint="curve")
+    for i in range(4):                                        # the arrow
+        x = 170 + i * 34
+        d.line([(x, 360 + i * 8), (x + 20, 364 + i * 8)], fill=GOLD, width=10)
+    d.polygon([(306, 392), (282, 372), (278, 404)], fill=GOLD)
+    return frame(img)
+
+
 ICONS = [("BlackjackIcon", blackjack), ("HiLoIcon", hilo), ("HoldemIcon", holdem), ("DrawIcon", draw), ("RouletteIcon", roulette), ("SlotsIcon", slots),
          ("MinesIcon", mines), ("PlinkoIcon", plinko), ("CrashIcon", crash), ("VideoPokerIcon", videopoker),
          ("ThreeCardIcon", threecard), ("KenoIcon", keno), ("DeathrollIcon", deathroll),
          ("CheckersIcon", checkers), ("ChessIcon", chess),
-         ("BattleshipIcon", battleship), ("SketchIcon", sketch), ("HangmanIcon", hangman), ("MafiaIcon", mafia)]
+         ("BattleshipIcon", battleship), ("SketchIcon", sketch), ("HangmanIcon", hangman), ("MafiaIcon", mafia),
+         ("OddCowIcon", oddcow), ("CategoriesIcon", categories), ("TelephoneIcon", telephone)]
 
 if __name__ == "__main__":
     big = []
