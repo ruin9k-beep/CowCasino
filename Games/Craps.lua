@@ -267,7 +267,7 @@ function ns:CreateCrapsSpot(parent, spot, w, h, onClick)
         GameTooltip:SetOwner(this, "ANCHOR_TOP")
         GameTooltip:SetText(spot.name)
         GameTooltip:AddLine(spot.help, 1, 1, 1, true)
-        GameTooltip:AddLine("Left-click: add your chip. Right-click: take it back.", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine("Click to add a chip, right-click to take it back.", 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -288,12 +288,12 @@ function ns:CreateCrapsSpot(parent, spot, w, h, onClick)
     return b
 end
 
-Rules.SPOTS[1].help = "Come-out: 7 or 11 wins, 2, 3 or 12 loses, anything else sets the point. Then the point wins and a 7 loses."
-Rules.SPOTS[2].help = "Behind a Pass bet once there's a point. Pays 2:1 on 4 and 10, 3:2 on 5 and 9, 6:5 on 6 and 8; loses on a 7."
-Rules.SPOTS[3].help = "The opposite of Pass. Come-out: 2 or 3 wins, 12 pushes, 7 or 11 loses. Then a 7 wins and the point loses."
-Rules.SPOTS[4].help = "One roll. 3, 4, 9, 10 or 11 pays 1:1, 2 pays 2:1, 12 pays 3:1. 5, 6, 7 or 8 loses."
-Rules.SPOTS[5].help = "One roll. Any 7 pays 4:1."
-Rules.SPOTS[6].help = "One roll. A 2, 3 or 12 pays 7:1."
+Rules.SPOTS[1].help = "7 or 11 wins on the come-out and 2, 3 or 12 loses; after that the point must roll before a 7."
+Rules.SPOTS[2].help = "Backs a Pass bet once there's a point: 2:1 on 4 or 10, 3:2 on 5 or 9, 6:5 on 6 or 8, and loses on a 7."
+Rules.SPOTS[3].help = "The opposite of Pass: on the come-out 2 or 3 wins, 12 pushes and 7 or 11 loses, then a 7 must beat the point."
+Rules.SPOTS[4].help = "One roll: 3, 4, 9, 10 or 11 pays 1:1, 2 pays 2:1, 12 pays 3:1, and 5 to 8 loses."
+Rules.SPOTS[5].help = "One roll: any 7 pays 4:1."
+Rules.SPOTS[6].help = "One roll: a 2, 3 or 12 pays 7:1."
 
 ---------------------------------------------------------------------------
 -- Solo table
