@@ -136,7 +136,8 @@ do
     and bj.border[3] == 1 and mines.border[3] < 0.5)
   Check("Sketch & Guess, Hangman and Mafia count as multiplayer", ns.menuRows.sketch.multiplayer
     and ns.menuRows.hangman.multiplayer and ns.menuRows.mafia.multiplayer)
-  Check("under the grid, a key to the borders", string.find(menu.desc.text, "multiplayer") ~= nil)
+  Check("under the grid, a hover hint and no border color key", string.find(menu.desc.text, "Hover", 1, true) ~= nil
+    and not string.find(menu.desc.text, "multiplayer", 1, true))
   local tipLines = {}
   local tip = env.GameTooltip
   tip.AddLine = function(_, text) table.insert(tipLines, tostring(text)) end
@@ -145,9 +146,9 @@ do
   Check("...and a tooltip with its state, not the description again", env.GameTooltip:IsShown()
     and tipLines[1] ~= nil and not string.find(table.concat(tipLines, "\n"), "dodge the mines", 1, true), table.concat(tipLines, " / "))
   env.Fire(mines, "OnLeave")
-  Check("leaving it puts the key back", string.find(menu.desc.text, "multiplayer") ~= nil and not env.GameTooltip:IsShown())
+  Check("leaving it puts the hint back", string.find(menu.desc.text, "Hover", 1, true) ~= nil and not env.GameTooltip:IsShown())
   env.Fire(bj, "OnEnter")
-  Check("a multiplayer game's line is just its description (the border says multiplayer)",
+  Check("a multiplayer game's line is just its description (no Supports note)",
     string.find(menu.desc.text, "Beat the dealer", 1, true) ~= nil and not string.find(menu.desc.text, "Supports", 1, true))
   env.Fire(bj, "OnLeave")
 

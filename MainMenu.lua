@@ -144,7 +144,7 @@ end
 ---------------------------------------------------------------------------
 -- Menu tiles
 ---------------------------------------------------------------------------
-local LEGEND = "|cffcca633Gold|r: single player     |cff59a6ffBlue|r: multiplayer     (hover a game for more)"
+local LEGEND = "Hover a game for more"
 
 -- The description, on one line.
 local function ShortDescription(game)
