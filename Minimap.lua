@@ -28,10 +28,10 @@ end
 local function ShowTooltip(button)
     GameTooltip:SetOwner(button, "ANCHOR_LEFT")
     GameTooltip:AddLine("|cffffd100CowCasino|r")
-    GameTooltip:AddLine("Click to open or close.", 1, 1, 1)
+    GameTooltip:AddLine("Click to open or close, drag to move.", 1, 1, 1)
     GameTooltip:AddLine("Chips: " .. ns:FormatChips(ns.db.chips), 1, 1, 1)
     if ns.Lobby then ns.Lobby:AddTooltipLines(nil) end
-    GameTooltip:AddLine("Drag to move.  /casino minimap to hide.", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine("/casino minimap hides this button.", 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end
 
