@@ -1732,6 +1732,7 @@ local function BuyIn(i)
     local sb, bb = ChosenBlinds()
     local amount = BuyIns(bb)[i]
     if T.seats[1] or not amount or not ns:SpendChips(amount) then return end
+    T.session:CancelJoin()               -- (not asking for a party seat any more)
     db.stats.buyIns = db.stats.buyIns + 1
     SB, BB = sb, bb
     SitDown({ amount })
@@ -1769,6 +1770,7 @@ local function HostTable()
     local sb, bb, buyin = HostSettings()
     if HostSettingsProblem(sb, bb, buyin) then return end
     if T.seats[1] or not Net:InGroup() then return end   -- free: party tables don't use your chips
+    T.session:CancelJoin()               -- (not asking for a seat somewhere else any more)
     db.stats.buyIns = db.stats.buyIns + 1
     SB, BB = sb, bb
     T.mode, T.mySeat = "host", 1
@@ -2079,6 +2081,7 @@ local function OnMessage(sender, f)
                 Act(p, "call")
             end
         elseif kind == "L" then
+            T.session:ForgetPending(sender)
             for i = 2, NUM_SEATS do
                 if T.seats[i].kind == "remote" and T.seats[i].name == sender then HostDropPlayer(i) end
             end
@@ -2123,13 +2126,19 @@ local function OnMessage(sender, f)
                 T.joining = nil
                 ui.partyMsg:SetText(f[5] or "No seat.")
             end
+        elseif kind == "X" then
+            T.offers[sender], T.joining = nil, nil
+            ui.partyMsg:SetText(sender .. " closed the table.")
+            if ui.party:IsShown() then ui.party:Refresh() end
         end
         return
     end
 
     -- Client: our table.
     if T.mode ~= "client" or sender ~= T.host or tid ~= T.tid then
-        if kind == "X" then
+        if kind == "S" and f[4] == Net:Me() then
+            Net:Send(Msg({ "L", tid }))       -- a seat we'd stopped asking for: give it back
+        elseif kind == "X" then
             T.offers[sender] = nil
             if ui.party and ui.party:IsShown() then ui.party:Refresh() end
         end
@@ -2877,6 +2886,9 @@ function Poker:Abandon()
     ResetToLobby()
     Refresh()
 end
+
+-- The party page is up (free: no chips needed to look for a table).
+function Poker:PartyUp() return ui.party ~= nil and ui.party:IsShown() end
 
 function Poker:ChipsInPlay()
     local d = ns.db[DB_KEY]

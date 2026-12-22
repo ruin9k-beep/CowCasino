@@ -334,13 +334,15 @@ end)
 Net.handlers.NT = function(sender, f)
     if f[2] == "PI" then
         Net:Send("NT;PO;" .. (ns.AddonVersion and ns.AddonVersion() or "?"))
-    elseif f[2] == "PO" then
+    elseif f[2] == "PO" and Net.checkedAt and GetTime() - Net.checkedAt < 15 then
+        -- (the answers go to the whole group: only for whoever asked)
         ns:Print("party check: " .. sender .. " answered (CowCasino " .. (f[3] or "?") .. ").")
     end
 end
 
 function Net:Report()
     local chan = self:Channel()
+    self.checkedAt = GetTime()
     ns:Print("party check: CowCasino " .. (ns.AddonVersion and ns.AddonVersion() or "?") .. ", channel "
         .. (chan or "none (not in a group)") .. ", group of " .. self:GroupSize() .. ".")
     local names = {}

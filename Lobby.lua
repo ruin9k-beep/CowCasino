@@ -191,7 +191,7 @@ function Lobby:Take(item)
     local f = ns.frame
     if not f then return end
     if not f:IsShown() then ns:Toggle() end
-    if ns.currentGame ~= item.id then ns:OpenGame(item.id) end
+    if ns.currentGame ~= item.id then ns:OpenGame(item.id, true) end
     if ns.currentGame ~= item.id then return end
     self.want = { id = item.id, host = item.host, untilT = GetTime() + self.JOIN_WAIT }
     if not self:TryJoin() then

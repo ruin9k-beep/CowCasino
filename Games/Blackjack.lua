@@ -80,6 +80,13 @@ local function NewHand(bet)
     return { cards = {}, bet = bet }
 end
 
+-- Chips go into the round. They're counted in db.live until it's settled, so a
+-- reload mid-hand (the cards aren't kept) gives them back.
+local function PutIn(amount)
+    ns.db.chips = ns.db.chips - amount
+    db.live = (db.live or 0) + amount
+end
+
 local function DealerBlackjack() return Rules.DealerBlackjack(S.dealer) end
 
 local function ActiveHand()
@@ -264,6 +271,7 @@ local function SettleRound()
         end
     end
 
+    db.live = nil
     ns:AddChips(returned)
     if ns.db.chips > s.best then s.best = ns.db.chips end
 
@@ -415,7 +423,7 @@ end
 local function Double()
     local h = ActiveHand()
     if not CanDouble(h) then return end
-    ns.db.chips = ns.db.chips - h.bet
+    PutIn(h.bet)
     h.bet = h.bet * 2
     h.doubled = true
     table.insert(h.cards, shoe:Draw())
@@ -428,7 +436,7 @@ local function Split()
     local h = ActiveHand()
     if not CanSplit(h) then return end
 
-    ns.db.chips = ns.db.chips - h.bet
+    PutIn(h.bet)
     local nh = NewHand(h.bet)
     -- New card lists for both hands rather than table.remove: in Lua 5.0 a
     -- table that has been through table.remove keeps that size for
@@ -502,7 +510,7 @@ local function TakeInsurance(yes)
     if S.phase ~= "insurance" then return end
     if yes then
         local amount = ns.InsuranceCost(S.hands[1].bet)
-        ns.db.chips = ns.db.chips - amount
+        PutIn(amount)
         S.insurance = amount
     end
     AfterInsurance()
@@ -527,7 +535,7 @@ local function Deal()
 
     S.round = S.round + 1
     db.stats.rounds = db.stats.rounds + 1
-    ns.db.chips = ns.db.chips - db.bet
+    PutIn(db.bet)
 
     local h = NewHand(db.bet)
     S.hands = { h }
@@ -756,6 +764,9 @@ function Blackjack:IntroState()
     return "idle"
 end
 
+-- Party play is up (free, so no chips needed: Core.lua).
+function Blackjack:PartyUp() return ui.partyFrame ~= nil and ui.partyFrame:IsShown() end
+
 -- Party play on screen (a lobby pop-up was clicked), or why it can't be.
 function Blackjack:ShowParty()
     if not ui.partyFrame then return "Open Blackjack first." end
@@ -859,6 +870,13 @@ function Blackjack:Build(panel)
     BuildOverlays(panel)
 
     SetStatus("Place your bet and press Deal.")
+    if db.live and db.live > 0 then
+        -- a hand cut off by a reload
+        ns:AddChips(db.live)
+        db.stats.rounds = math.max(0, db.stats.rounds - 1)
+        SetStatus("Your " .. Fmt(db.live) .. " is back from the hand the reload cut off.")
+    end
+    db.live = nil
     Refresh()
     UpdateStats()
 end
@@ -878,9 +896,10 @@ function Blackjack:OnHide()
     if ui.options then ui.options:Hide() end
 end
 
--- For the out-of-chips check: a round is in progress.
+-- For the out-of-chips check: a round is in progress (or was, before a reload).
 function Blackjack:ChipsInPlay()
-    return S.phase ~= "betting"
+    local d = ns.db.blackjack
+    return S.phase ~= "betting" or (d ~= nil and d.live ~= nil)
 end
 
 -- Start over (Options) gives up a hand in progress.
@@ -888,6 +907,7 @@ function Blackjack:Abandon()
     S.round = S.round + 1          -- stops the dealer's timers
     S.phase, S.hands, S.dealer, S.active = "betting", {}, {}, 0
     S.holeHidden, S.insurance = false, 0
+    if ns.db.blackjack then ns.db.blackjack.live = nil end
     if ui.status then Refresh() end
 end
 

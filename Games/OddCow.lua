@@ -18,14 +18,16 @@
 -- (Words.Hide), and each client shows only what its player may see.
 --
 -- Messages (tag OC; the room kit's, and):
---   S;tid;phase;round;rounds;turn;left;pass;passes;clues;voted;result;word;odd;clueTime;packs;custom;out
+--   S;tid;phase;round;rounds;turn;left;pass;passes;clues;voted;result;word;odd;clueTime;packs;custom;out;game
 --     phase w waiting, c clues, v voting, g the Odd Cow's guess, r reveal, o over;
 --     result c caught, g caught but guessed it, e escaped (at r); word and
---     odd only at r and o; out: players sitting this round out (joined late)
+--     odd only at r and o; out: players sitting this round out (joined late);
+--     game: counts the room's games, so round 1 of the next is a new round
 --   K;tid;round;odd;word;hint   the round (odd and word disguised)
 --   C;tid;round;n;name;clue     clue n (from the host, to everyone)
 --   N;tid;round                 please send the round and its clues again
 --   G;tid;round;clue            a clue, to the host
+--   B;tid;round;name            name's clue won't do (it held the word): another, please
 --   V;tid;round;name            a vote, to the host
 --   A;tid;round;guess           the Odd Cow's guess, to the host
 --   W;tid;round;text            a line for everyone's log
@@ -41,6 +43,7 @@ local PASS_COUNTS = { 1, 2 }
 local VOTE_TIME, GUESS_TIME, REVEAL_TIME = 45, 30, 7
 local CLUE_LEN = 24
 local LOG_LINES = 3
+local TRY_AGAIN = "|cffffd100That clue won't do.|r Try a different one."
 local ESCAPE_POINTS, GUESS_POINTS = 3, 2
 local ART = "Interface\\AddOns\\CowCasino\\Art\\"
 
@@ -139,7 +142,7 @@ local function State()
     local out = (G.phase == "c" or G.phase == "v" or G.phase == "g") and table.concat(OutList(), ",") or ""
     return { G.phase, G.round, G.set.rounds, G.turn or "", left, G.pass, G.set.passes, ns.getn(G.clues),
         (G.phase == "v") and NVoted() or 0, reveal and (G.result or "") or "", reveal and (HS.word or "") or "",
-        reveal and (HS.odd or "") or "", G.set.clue, G.set.packs or "", G.set.custom and "1" or "", out }
+        reveal and (HS.odd or "") or "", G.set.clue, G.set.packs or "", G.set.custom and "1" or "", out, HS.game or 0 }
 end
 
 local function SendRound()
@@ -292,7 +295,17 @@ end
 local function HostClue(name, clue)
     if G.phase ~= "c" or name ~= G.turn then return end
     clue = string.sub(Words.Clean(clue), 1, CLUE_LEN)
-    if clue == "" or Game.GivesAway(clue, HS.word) then return end
+    if clue == "" then return end
+    if Game.GivesAway(clue, HS.word) then
+        -- (only the Odd Cow gets here, everyone else is stopped before it's sent: don't say why)
+        if name == Me() then
+            ui.warn = TRY_AGAIN
+            Refresh()
+        else
+            room:Send({ "B", room.tid, G.round, name })
+        end
+        return
+    end
     AddClue(name, clue)
     NextClue()
 end
@@ -323,6 +336,7 @@ local function HostStart()
     if ns.getn(HS.pool) == 0 or ns.getn(room.players) < NeedPlayers() then return end
     for _, p in ipairs(room.players) do p.score = 0 end
     G.round = 0
+    HS.game = (HS.game or 0) + 1
     ns:Sound("IG_MAINMENU_OPTION")
     NewRound()
 end
@@ -359,10 +373,12 @@ local function SplitNames(text)
 end
 
 local function ClientState(f)
-    local was, wasRound = G.phase, G.round
+    local was, wasRound, wasGame = G.phase, G.round, G.game
     G.phase = f[4] or "w"
     G.round = tonumber(f[5] or "") or 0
-    if G.round ~= wasRound then G.clues, G.log, G.mine = {}, {}, nil end
+    G.game = f[20]
+    -- (the next game can start on the round the last one ended on)
+    if G.round ~= wasRound or G.game ~= wasGame then G.clues, G.log, G.mine = {}, {}, nil end
     G.set = { rounds = tonumber(f[6] or "") or 5, passes = tonumber(f[10] or "") or 1, clue = tonumber(f[16] or "") or 30,
         packs = f[17] or "", custom = f[18] == "1" }
     G.turn = (f[7] ~= "") and f[7] or nil
@@ -447,6 +463,8 @@ local function OnClientMessage(f)
     elseif kind == "C" then
         local n = tonumber(f[5] or "") or 0
         if n >= 1 and n <= ns.getn(G.clues) + 1 then G.clues[n] = { name = f[6] or "?", clue = f[7] or "" } end
+    elseif kind == "B" and f[5] == Me() then
+        ui.warn = TRY_AGAIN
     end
     Refresh()
 end
@@ -502,6 +520,7 @@ room = ns.RoomKit.New({
     onClientMessage = OnClientMessage,
     onLobby = function()
         G.phase, G.log, G.clues, G.mine, G.out = "w", {}, {}, nil, {}
+        G.round, G.game = 0, nil
     end,
     refresh = function() Refresh() end,
 })

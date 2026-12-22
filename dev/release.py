@@ -3,7 +3,7 @@
 
     python3 dev/release.py            check, test on both clients, write dev/CowCasino.zip
     python3 dev/release.py --no-zip   check and test only
-    python3 dev/release.py --zip-only just the zip (used by the GitHub release workflow)
+    python3 dev/release.py --zip-only just the zip (the GitHub release workflow runs --no-zip first)
 
 The repo root is the addon folder (so git addon managers can clone it
 straight into Interface\\AddOns\\CowCasino); this dev/ folder holds the
@@ -64,7 +64,7 @@ TESTS_BOTH = ["harness112", "intro_tests", "layout_tests", "lobby_tests", "menu_
               "draw_party_tests", "videopoker_tests", "threecard_tests", "keno_tests", "deathroll_tests",
               "board_rules_tests", "board_tests", "battleship_tests", "sketch_tests", "hangman_tests", "mafia_tests",
               "oddcow_tests", "categories_tests", "telephone_tests",
-              "smoke_tests"]
+              "rejoin_tests", "smoke_tests"]
 TESTS_FOREVER_ONLY = ["net_throttle_tests"]
 
 
@@ -170,7 +170,7 @@ def package():
 if __name__ == "__main__":
     version, nfiles = write_mainline_toc()
     print(f"CowCasino {version}: CowCasino_Mainline.toc written ({nfiles} files)")
-    if "--zip-only" in sys.argv:          # GitHub's release build: tests already ran here
+    if "--zip-only" in sys.argv:          # GitHub's release build: the workflow's Test step ran first
         package()
         print("wrote " + ZIP)
         sys.exit(0)

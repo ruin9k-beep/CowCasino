@@ -526,7 +526,7 @@ function ns:BuildOptionsPage(frame)
     startText:SetWidth(328)
     startText:SetJustifyH("LEFT")
     startText:SetText("Start over empties your wallet and brings up the new-stack screen, just as running out "
-        .. "of chips does. A fresh stack starts the games' stats over. Your settings, art and favorites stay.")
+        .. "of chips does. A fresh stack starts the chip games' stats over. Your settings, art and favorites stay.")
     startOver:SetPoint("TOP", o, "TOP", 0, -130)
     startOver:SetText("Start over")
     local armedAt, blockedAt
@@ -904,7 +904,7 @@ function ns:BuildRebuyPage(frame)
     sub:SetText("Pick a fresh stack to start again.")
     local note = o:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     note:SetPoint("TOP", sub, "BOTTOM", 0, -6)
-    note:SetText("Your game stats start over with it.")
+    note:SetText("The chip games' stats start over with it.")
     note:SetWidth(300)
 
     o.buttons = {}
@@ -923,11 +923,27 @@ function ns:BuildRebuyPage(frame)
         o.buttons[i] = b
     end
 
-    -- Watches for running out while the window is open.
+    -- Or carry on without: the party games, and board games and duels against
+    -- your group, cost nothing.
+    local free = ns.CreateFrame("Button", ns:NewName(), o, "UIPanelButtonTemplate")
+    free:SetWidth(160); free:SetHeight(24)
+    free:SetPoint("TOP", o, "TOP", 0, -150 - ns.getn(ns.REBUY_AMOUNTS) * 38 - 14)
+    free:SetText("Just the free games")
+    free:SetScript("OnClick", function()
+        ns:Sound("IG_MAINMENU_OPTION")
+        ns.freeOnly = true
+        o:Hide()
+    end)
+    o.free = free
+
+    -- Watches for running out while the window is open. (Not in a game that
+    -- plays for free, nor on the menu once you've said you'll stick to those.)
     local since = 0
     ns:Every(0.25, function(dt)
         if not frame:IsShown() then return end
         if o:IsShown() or not ns:IsBroke() then since = 0 return end
+        local game = ns.currentGame and ns.games[ns.currentGame]
+        if ns:PlaysFree(game) or (not game and ns.freeOnly) or (game and game.PartyUp and game:PartyUp()) then since = 0 return end
         since = since + dt
         if not ns.currentGame or since >= KICK_DELAY then
             since = 0
@@ -1024,10 +1040,11 @@ function ns:ShowMenu()
     self:UpdateChipsDisplay()
 end
 
-function ns:OpenGame(id)
+-- forParty: a pop-up was clicked to join someone's table there (those are free).
+function ns:OpenGame(id, forParty)
     local game = self.games[id]
     if not game then return end
-    if self:IsBroke() then
+    if self:IsBroke() and not forParty and not self:PlaysFree(game) then
         self:OutOfChips()
         return
     end

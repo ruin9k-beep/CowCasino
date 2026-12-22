@@ -95,7 +95,8 @@ function R.RandomFleet()
 end
 
 -- "12a,45d,..." (each ship's start square, across or down)
-function R.EncodeShip(ship) return ship.start .. (ship.down and "d" or "a") end
+-- (a ship picked up to be moved counts where it was: ship.from)
+function R.EncodeShip(ship) return (ship.start or ship.from) .. (ship.down and "d" or "a") end
 function R.EncodeFleet(fleet)
     local t = {}
     for k = 1, ns.getn(FLEET) do table.insert(t, R.EncodeShip(fleet[k])) end

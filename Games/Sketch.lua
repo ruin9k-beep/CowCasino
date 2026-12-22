@@ -135,7 +135,7 @@ local function StateParts()
     local left = S.deadline and math.max(0, math.floor(S.deadline - GetTime() + 0.5)) or 0
     local reveal = (S.phase == "r" or S.phase == "o") and (HS.word or "") or ""
     return { S.phase, S.turn, S.drawer or "", left, S.mask or "", S.set.time, S.set.each,
-        S.set.packs or "", S.set.custom and "1" or "", reveal, S.winner or "" }
+        S.set.packs or "", S.set.custom and "1" or "", reveal, S.winner or "", HS.game or 0 }
 end
 
 local function SendWord()
@@ -217,6 +217,7 @@ local function HostStart()
     if ns.getn(HS.pool) == 0 or ns.getn(room.players) < NeedPlayers() then return end
     for _, p in ipairs(room.players) do p.score, p.drew = 0, 0 end
     S.turn, S.drawer = 0, nil
+    HS.game = (HS.game or 0) + 1
     ns:Sound("IG_MAINMENU_OPTION")
     NextTurn()
 end
@@ -335,11 +336,13 @@ local function ClientState(f)
     local phase, turn, drawer = f[4] or "w", tonumber(f[5] or "") or 0, f[6] ~= "" and f[6] or nil
     local wasPhase = S.phase
     S.set = { time = tonumber(f[9] or "") or 80, each = tonumber(f[10] or "") or 2, packs = f[11] or "", custom = f[12] == "1" }
-    if turn ~= S.turn and phase ~= "w" then
+    -- (the next game can start on the turn the last one ended on)
+    local game = f[15]
+    if (turn ~= S.turn or game ~= S.game) and phase ~= "w" then
         NewTurn(turn, drawer)
         if phase == "d" and drawer ~= Me() and wasPhase == "?" then ui.sync:Request() end
     end
-    S.phase, S.drawer = phase, drawer
+    S.phase, S.drawer, S.game = phase, drawer, game
     local left = tonumber(f[7] or "") or 0
     S.deadline = (phase == "d") and (GetTime() + left) or nil
     S.mask = f[8] ~= "" and f[8] or nil

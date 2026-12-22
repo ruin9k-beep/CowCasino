@@ -220,23 +220,28 @@ function Kit:Start(kind, me, opp, id, stake, level)
     self:Refresh()
 end
 
--- The game is over. winner: a side, "draw", or nil (called off).
-function Kit:Finish(winner, why)
+-- The game is over. winner: a side, "draw", or nil (called off). how: the
+-- message that tells the other player, if it wasn't the last move that ended
+-- it (F we resigned, Z a draw agreed; C, called off, when there's no winner).
+function Kit:Finish(winner, why, how)
     local g = self.S.game
     if not g then return end
     self.S.game, self.S.sel, self.S.choice, self.S.think, self.S.resignArmed = nil, nil, nil, nil, nil
     self.db.solo, self.db.party = nil, nil
     local s = self.db.stats
     local solo = g.kind == "solo"
+    -- kept for the other player, in case they were reloading and missed the end
+    if not solo then self.db.last = { id = g.id, opp = g.opp, moves = g.moves, how = how or (winner == nil and "C" or nil) } end
+    local function Less(key, n) s[key] = math.max(0, s[key] - n) end   -- (the stats may have been reset mid-game)
     local opp = self:OppName(g)
     local text, r, gr, b
     if winner == nil then
-        s.games = s.games - 1
+        Less("games", 1)
         if solo then
             ns:AddChips(g.stake)
-            s.wagered = s.wagered - g.stake
+            Less("wagered", g.stake)
         else
-            s.partyGames = s.partyGames - 1
+            Less("partyGames", 1)
         end
         text, r, gr, b = (why or "The game is called off.") .. (solo and (" Your " .. Fmt(g.stake) .. " is back.") or ""), 0.85, 0.85, 0.85
     elseif winner == "draw" then
@@ -284,6 +289,7 @@ function Kit:Play(m, who)
     self:Advance(g, m)
     self.S.sel, self.S.choice = nil, nil
     g.drawOffer = nil
+    if self.db.party then self.db.party.offer = nil end
     if g.kind == "party" and who == "me" then
         Net:Send(self:Msg({ "M", g.id, ns.getn(g.moves), self.def.rules.Encode(m) }))
     end
@@ -449,7 +455,7 @@ function Kit:Resign()
         end
         Net:Send(self:Msg({ "F", g.id }))
     end
-    self:Finish(self.def.rules.Other(g.me), "you resigned")
+    self:Finish(self.def.rules.Other(g.me), "you resigned", "F")
 end
 
 -- How long Resign waits before its second click counts (Options > Settings).
@@ -570,11 +576,12 @@ function Kit:Draw()
     local n = ns.getn(g.moves)
     if g.drawOffer and g.drawOffer.by == "them" and g.drawOffer.n == n then
         Net:Send(self:Msg({ "Z", g.id, n }))
-        self:Finish("draw", "agreed")
+        self:Finish("draw", "agreed", "Z")
         return
     end
     if g.drawOffer then return end
     g.drawOffer = { by = "me", n = n }
+    if self.db.party then self.db.party.offer = n end      -- (it stands through a reload)
     Net:Send(self:Msg({ "D", g.id, n }))
     self:SetStatus("You offer a draw.")
     self:Refresh()
@@ -600,8 +607,22 @@ function Kit:OnMessage(sender, f)
     self:OnGameMessage(sender, kind, f, g)
 end
 
--- A message about a game that's over (or not ours). Nothing by default.
-function Kit:OnLateMessage(sender, kind, f) end
+-- A message about a game that's over (or not ours): "still here" about the
+-- last one means they missed how it ended.
+function Kit:OnLateMessage(sender, kind, f)
+    local db = self.db or ns.db[self.id]
+    local last = db and db.last
+    if kind == "Y" and last and last.id == f[3] and last.opp == sender then
+        self:TellEnd(last, tonumber(f[4] or "") or 0)
+    end
+end
+
+-- The end of our last game, for a player with only `theirs` of its moves.
+function Kit:TellEnd(last, theirs)
+    local n = ns.getn(last.moves or {})
+    for i = theirs + 1, n do Net:Send(self:Msg({ "M", last.id, i, last.moves[i] })) end
+    if last.how then Net:Send(self:Msg({ last.how, last.id, n })) end
+end
 
 -- A message from the other player in a party game.
 function Kit:OnGameMessage(sender, kind, f, g)
@@ -631,9 +652,9 @@ function Kit:OnGameMessage(sender, kind, f, g)
             self:Refresh()
         end
     elseif kind == "Z" then
-        if g.drawOffer and g.drawOffer.by == "me" and tonumber(f[4]) == n then self:Finish("draw", "agreed") end
+        if g.drawOffer and g.drawOffer.by == "me" and tonumber(f[4]) == n then self:Finish("draw", "agreed", "Z") end
     elseif kind == "F" then
-        self:Finish(g.me, sender .. " resigned")
+        self:Finish(g.me, sender .. " resigned", "C")
     elseif kind == "C" then
         self:Finish(nil, sender .. " called the game off.")
     end
@@ -1315,6 +1336,7 @@ function Kit:Build(panel)
         self:Replay(g)
         db.party.moves = g.moves
         self.S.game = g
+        if p.offer and p.offer == ns.getn(g.moves) then g.drawOffer = { by = "me", n = p.offer } end
         self:Ping(g)
         self:SetStatus("Your game with " .. tostring(p.opp) .. " is still on.")
     elseif db.solo and R.ChooseMove then

@@ -531,7 +531,9 @@ end
 
 -- For the out-of-chips check: balls still falling.
 function Plinko:ChipsInPlay()
-    return InFlight() > 0
+    local d = ns.db.plinko
+    -- (or balls a reload cut off, which come back when the game's opened)
+    return InFlight() > 0 or (d ~= nil and d.inFlight ~= nil)
 end
 
 -- Start over (Options) gives up the balls still falling.

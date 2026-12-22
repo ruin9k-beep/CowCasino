@@ -23,9 +23,14 @@
 --     character a place: 1 when that player has handed in this step; chain
 --     and entry: what's being shown (at v)
 --   P;tid;game;place;name   the places (from the host, one message each)
---   N;tid;game              please send the places again
+--   N;tid;game;ctx          please send the places again, or (with a ctx)
+--     what that step works from; at v, that step itself
 --   T;tid;ctx;text          a step written (from its writer, to everyone)
---   Z;tid;ctx               a drawing handed in (after its last points)
+--   Z;tid;ctx;points        a drawing handed in (after its last points)
+--   U;tid;ctx;text          a written step again, from the host; with no text:
+--     the answer to N about ctx is complete
+--   V;tid;ctx;key;style;first;points   a drawing again, from the host; with
+--     no key: that was all of it
 --   and the drawing kit's D/E/C (ctx = game.step.chain)
 
 local ns = CowCasino.ns
@@ -38,7 +43,12 @@ local MIN_PLAYERS, MAX_PLAYERS = 3, 8
 local DRAW_TIMES = { 45, 60, 90, 120, 150 }
 local WRITE_TIMES = { 20, 30, 45, 60 }
 local GRACE = 5          -- seconds the host waits after the clock for the last points to arrive
-local SHOW_TIME = 12     -- seconds each step shows at the end, unless the host moves on
+-- Seconds each step shows at the end, unless the host moves on: words are
+-- quicker to take in than drawings, and a big group (more chains, and longer
+-- ones) goes faster. 8 players: about 6 minutes for the lot.
+local SHOW_WORDS, SHOW_DRAWING = 6, 11
+local SHOW_WORDS_BIG, SHOW_DRAWING_BIG, BIG_GROUP = 4, 8, 6
+local ASK_EVERY, ASK_TIMES = 3, 4        -- a step we missed: asked for this often, this many times
 local TEXT_LEN = 40
 local ART = "Interface\\AddOns\\CowCasino\\Art\\"
 
@@ -75,6 +85,12 @@ function Game.Kind(step)
     return ns.Mod(step, 2) == 0 and "d" or "t"
 end
 
+function Game.ShowTime(step, n)
+    local drawing = Game.Kind(step) == "d"
+    if n >= BIG_GROUP then return drawing and SHOW_DRAWING_BIG or SHOW_WORDS_BIG end
+    return drawing and SHOW_DRAWING or SHOW_WORDS
+end
+
 function Game.ChainOf(place, step, n) return ns.Mod((place - 1) - (step - 1), n) + 1 end
 function Game.PlaceFor(chain, step, n) return ns.Mod((chain - 1) + (step - 1), n) + 1 end
 function Game.Ctx(game, step, chain) return game .. "." .. step .. "." .. chain end
@@ -101,6 +117,12 @@ function Game.StoreAdd(store, key, style, seq, flat)
     end
 end
 
+function Game.StorePoints(store)
+    local n = 0
+    for _, key in ipairs(store.order) do n = n + store.strokes[key].n end
+    return n
+end
+
 function Game.StoreRemove(store, key)
     if not store.strokes[key] then return end
     store.strokes[key] = nil
@@ -120,13 +142,18 @@ local function MyCtx()
     if not p or G.step < 1 then return nil end
     return Game.Ctx(G.game, G.step, Game.ChainOf(p, G.step, N()))
 end
-local function Author(step, chain) return G.order[Game.PlaceFor(chain, step, N())] end
+local function Author(step, chain)
+    if N() == 0 then return nil end       -- (the places haven't come yet)
+    return G.order[Game.PlaceFor(chain, step, N())]
+end
 
--- What a step of a chain shows from the step before it: the latest handed in.
+-- What a step of a chain works from: the latest step handed in before it (the
+-- latest words, for a drawing).
 local function Before(chain, step)
+    local drawing = Game.Kind(step) == "d"
     for s = step - 1, 1, -1 do
         local ctx = Game.Ctx(G.game, s, chain)
-        if G.got[ctx] then return ctx, s end
+        if G.got[ctx] and not (drawing and Game.Kind(s) == "d") then return ctx, s end
     end
 end
 
@@ -149,11 +176,51 @@ local function SendOrder()
     for i, name in ipairs(G.order) do room:Send({ "P", room.tid, G.game, i, name }) end
 end
 
+-- A step again, for someone who missed it (a reload, or watching from partway).
+-- False when it went out a moment ago (they can ask again).
+local function SendAgain(ctx)
+    if not ctx or not G.got[ctx] then return true end
+    if HS.sent[ctx] and GetTime() - HS.sent[ctx] < ASK_EVERY - 0.5 then return false end
+    HS.sent[ctx] = GetTime()
+    if G.texts[ctx] then
+        room:Send({ "U", room.tid, ctx, G.texts[ctx] })
+        return true
+    end
+    local store = G.draws[ctx]
+    if not store then return true end
+    for _, key in ipairs(store.order) do
+        local st = store.strokes[key]
+        for first = 1, st.n, Kit.CHUNK do
+            room:Send({ "V", room.tid, ctx, key, st.style, first,
+                Kit.EncodePoints(st.pts, first, math.min(st.n, first + Kit.CHUNK - 1)) })
+        end
+    end
+    room:Send({ "V", room.tid, ctx })
+    return true
+end
+
+-- Someone's missing something: the places, and what they asked about.
+local function HostAsked(ctx)
+    if not ctx then
+        if not HS.resent or GetTime() - HS.resent > ASK_EVERY - 0.5 then
+            HS.resent = GetTime()
+            SendOrder()
+        end
+        return
+    end
+    local game, step, chain = Game.ParseCtx(ctx)
+    if game ~= G.game or not step or not chain or chain > N() then return end
+    local want = ctx
+    if G.phase == "p" then want = Before(chain, math.min(step, G.step)) end
+    -- (and that's all there is: no need to ask again)
+    if SendAgain(want) then room:Send({ "U", room.tid, ctx }) end
+end
+
 local function StepTime(step) return Game.Kind(step) == "d" and (G.set.draw or 90) or (G.set.write or 30) end
 
 local function Show(chain, entry)
     G.chain, G.entry = chain, entry
-    HS.showAt = GetTime() + SHOW_TIME
+    HS.showAt = GetTime() + Game.ShowTime(entry, N())
     room:Broadcast()
     Refresh()
 end
@@ -212,6 +279,7 @@ local function HostStart()
     G.order = {}
     for i = 1, math.min(n, MAX_PLAYERS) do table.insert(G.order, room.players[i].name) end
     G.steps, G.step, G.texts, G.draws, G.got, G.chain, G.entry = N(), 0, {}, {}, {}, 0, 0
+    HS.sent = {}
     G.phase = "p"
     ns:Sound("IG_MAINMENU_OPTION")
     NextStep()
@@ -231,9 +299,11 @@ end
 -- Everyone: a step begins, handing it in, hearing the others'
 ---------------------------------------------------------------------------
 BeginStep = function()
-    ui.sent = nil
     local ctx = MyCtx()
-    local drawing = IPlay() and Game.Kind(G.step) == "d"
+    ui.begun = ctx
+    -- back from a reload with this step already handed in: it stands
+    ui.sent = (not room:IsHost() and IPlay() and G.done[MyPlace()]) and true or nil
+    local drawing = IPlay() and Game.Kind(G.step) == "d" and not ui.sent
     if ui.sync then ui.sync:Begin(drawing and ctx or nil, { [Me()] = drawing or nil }) end
     if ui.canvas then ui.canvas:SetDrawing(drawing) end
     if ui.box then
@@ -260,7 +330,7 @@ local function Submit()
         local store = Game.NewStore()
         for _, st in ipairs(ui.canvas.order) do Game.StoreAdd(store, st.key, st.style, 1, st.pts) end
         G.draws[ctx] = store
-        room:Send({ "Z", room.tid, ctx })
+        room:Send({ "Z", room.tid, ctx, Game.StorePoints(store) })
         ui.canvas:SetDrawing(false)
         ui.sync:Begin(nil, {})
         db.stats.drawings = db.stats.drawings + 1
@@ -290,7 +360,10 @@ local function Heard(sender, f)
         G.got[ctx] = true
     elseif kind == "Z" then
         G.draws[ctx] = G.draws[ctx] or Game.NewStore()
-        G.got[ctx] = true
+        -- with points missing (we came back partway through it) it isn't ours
+        -- yet: the host has it, if we need it
+        local points = tonumber(f[5] or "")
+        if room:IsHost() or not points or points == Game.StorePoints(G.draws[ctx]) then G.got[ctx] = true end
     else
         local store = G.draws[ctx] or Game.NewStore()
         G.draws[ctx] = store
@@ -307,6 +380,41 @@ local function Heard(sender, f)
     Refresh()
 end
 
+-- A client missing something it needs to show asks the host for it: the
+-- places, what this step works from, or the step being shown.
+local function AskFor(ctx)
+    if ui.askCtx ~= ctx then ui.askCtx, ui.askCount, ui.asked = ctx, 0, nil end
+    if ui.askCount >= ASK_TIMES or (ui.asked and GetTime() - ui.asked < ASK_EVERY) then return end
+    ui.askCount, ui.asked = ui.askCount + 1, GetTime()
+    room:Send({ "N", room.tid, G.game, ctx })
+end
+
+local function HavePlaces()
+    for i = 1, G.steps do if not G.order[i] then return false end end
+    return true
+end
+
+local function AskForMissing()
+    if room.mode ~= "client" or (G.phase ~= "p" and G.phase ~= "v") then return end
+    if not HavePlaces() then
+        if not ui.askedPlaces or GetTime() - ui.askedPlaces >= ASK_EVERY then
+            ui.askedPlaces = GetTime()
+            room:Send({ "N", room.tid, G.game })
+        end
+        return
+    end
+    if G.phase == "v" then
+        local ctx = Game.Ctx(G.game, G.entry, G.chain)
+        if not G.got[ctx] then AskFor(ctx) end
+    elseif IPlay() and G.step > 1 then
+        local chain = Game.ChainOf(MyPlace(), G.step, N())
+        if not G.got[Game.Ctx(G.game, G.step - 1, chain)] then AskFor(MyCtx()) end
+    end
+end
+
+-- Asked, and the answer may still be on its way.
+local function Asking(ctx) return ctx ~= nil and ui.askCtx == ctx and ui.askCount < ASK_TIMES end
+
 local function ClientState(f)
     local was, wasStep, wasGame = G.phase, G.step, G.game
     G.phase = f[4] or "w"
@@ -322,16 +430,13 @@ local function ClientState(f)
     if G.game ~= wasGame then
         G.order, G.texts, G.draws, G.got = {}, {}, {}, {}
     end
-    if G.phase ~= "w" and N() < G.steps and (not ui.asked or GetTime() - ui.asked > 3) then
-        ui.asked = GetTime()
-        room:Send({ "N", room.tid, G.game })
-    end
     if G.phase == "p" and (G.step ~= wasStep or G.game ~= wasGame) then BeginStep() end
     if G.phase ~= "p" and was == "p" and ui.canvas then
         ui.canvas:SetDrawing(false)
         if ui.sync then ui.sync:Begin(nil, {}) end
     end
     if G.phase == "o" and was ~= "o" and not room.fresh then Game.CountGame() end
+    AskForMissing()
     Refresh()
 end
 
@@ -344,8 +449,35 @@ local function OnClientMessage(f)
     if f[2] == "P" and f[4] == G.game then
         local i = tonumber(f[5] or "")
         if i and i >= 1 and i <= MAX_PLAYERS then G.order[i] = f[6] end
+        -- knowing our place at last (a new game, or back from a reload): our step begins
+        if HavePlaces() then
+            if G.phase == "p" and MyCtx() ~= ui.begun then BeginStep() end
+            AskForMissing()
+        end
         Refresh()
+        return
     end
+    -- a step again, from the host
+    if f[2] ~= "U" and f[2] ~= "V" then return end
+    local ctx = f[4]
+    if f[2] == "U" and not f[5] then
+        if ctx == ui.askCtx then ui.askCount = ASK_TIMES end
+        Refresh()
+        return
+    end
+    if Game.ParseCtx(ctx) ~= G.game or G.got[ctx] then return end
+    if f[2] == "U" then
+        G.texts[ctx] = string.sub(Words.Clean(f[5] or ""), 1, TEXT_LEN)
+        G.got[ctx] = true
+    else
+        G.draws[ctx] = G.draws[ctx] or Game.NewStore()
+        if f[5] then
+            Game.StoreAdd(G.draws[ctx], f[5], f[6], tonumber(f[7] or "") or 1, Kit.DecodePoints(f[8]))
+            return
+        end
+        G.got[ctx] = true
+    end
+    Refresh()
 end
 
 room = ns.RoomKit.New({
@@ -357,21 +489,28 @@ room = ns.RoomKit.New({
     onHost = function()
         G.set = db.party
         G.phase, G.game, G.step, G.steps, G.deadline, G.chain, G.entry = "w", "", 0, 0, nil, 0, 0
-        G.order, G.texts, G.draws, G.got = {}, {}, {}, {}
-        HS.done = {}
+        G.order, G.texts, G.draws, G.got, G.done = {}, {}, {}, {}, {}
+        HS.done, HS.sent = {}, {}
+    end,
+    -- back from a reload: the places, and what their step works from
+    onSeated = function(name)
+        if G.phase ~= "p" and G.phase ~= "v" then return end
+        SendOrder()
+        for i, n in ipairs(G.order) do
+            if n == name and G.phase == "p" then SendAgain((Before(Game.ChainOf(i, G.step, N()), G.step))) end
+        end
     end,
     onDrop = function()
         if G.phase == "p" and AllDone() then NextStep() end
     end,
     onHostMessage = function(sender, f)
-        if f[2] == "N" and f[4] == G.game and (not HS.resent or GetTime() - HS.resent > 3) then
-            HS.resent = GetTime()
-            SendOrder()
-        end
+        if f[2] == "N" and f[4] == G.game then HostAsked(f[5]) end
     end,
     onClientMessage = OnClientMessage,
     onLobby = function()
         G.phase, G.step, G.order, G.texts, G.draws, G.got = "w", 0, {}, {}, {}, {}
+        G.game, G.done = "", {}
+        ui.begun, ui.askCtx = nil, nil
         if ui.sync then ui.sync:Begin(nil, {}) end
         if ui.canvas then ui.canvas:SetDrawing(false) end
     end,
@@ -445,7 +584,10 @@ local function PlayText()
     local prompt = Before(chain, G.step)
     if ui.sent then return "|cff40ff40Handed in.|r Waiting for the others...", prompt, kind end
     if kind == "w" then return "Write something for someone to draw.", nil, kind end
+    if not prompt and Asking(MyCtx()) then return "|cffaaaaaaFinding your place...|r", nil, kind end
     if kind == "d" then return "Draw this:\n" .. (prompt and Quote(G.texts[prompt]) or "|cff808080(nothing came through: draw anything)|r"), prompt, kind end
+    if not prompt then return "|cff808080Nothing came through:|r write anything.", nil, kind end
+    if G.texts[prompt] then return "No drawing came through. Pass these words on, or change them.", prompt, kind end
     return "What does this show?", prompt, kind
 end
 
@@ -476,10 +618,10 @@ local function RefreshShow()
     ns.SetShown(ui.random, false)
     if kind == "d" then
         ShowDrawing(G.got[ctx] and ctx or nil)
-        if not G.got[ctx] then overlay = "|cff808080(no drawing)|r" end
+        if not G.got[ctx] then overlay = Asking(ctx) and "..." or "|cff808080(no drawing)|r" end
     else
         ShowDrawing(nil)
-        overlay = G.got[ctx] and Quote(G.texts[ctx]) or "|cff808080(nothing written)|r"
+        overlay = G.got[ctx] and Quote(G.texts[ctx]) or (Asking(ctx) and "..." or "|cff808080(nothing written)|r")
     end
     local verb = (kind == "w" and "started with") or (kind == "d" and "drew") or "thought it was"
     ui.prompt:SetText((G.order[G.chain] or "?") .. "'s chain\n\n|cffffd100" .. G.entry .. " of " .. G.steps .. "|r\n"
@@ -692,6 +834,8 @@ ns:Every(0.1, function(dt, now)
     if G.phase == "p" and G.deadline and now >= G.deadline and not ui.sent and IPlay() then Submit() end
     if ui.clock and ui.table:IsShown() then ui.clock:SetText(Clock()) end
 end)
+
+ns:Every(0.5, AskForMissing)
 
 Game.G, Game.HS, Game.ui, Game.room = G, HS, ui, room
 ns.Telephone = Game

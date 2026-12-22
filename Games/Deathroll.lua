@@ -39,6 +39,7 @@ local Deathroll = {
     multiplayer = true,
     icon = "Interface\\AddOns\\CowCasino\\Art\\DeathrollIcon",   -- painted (dev/art-src/make_game_icons.py)
     dealer = { idle = "Roll a 1 and you lose." },
+    freePlay = true,      -- (Core.lua: party duels cost nothing, so it opens with no chips)
 }
 
 local db
@@ -302,13 +303,14 @@ local function EndDuel(loser, how)
         ns:PlayGameSound(db, "lose")
         Say("deathrollLose", { name = opp, amount = Fmt(d.stake) }, "A 1. That's the duel.")
     else
-        s.duels = s.duels - 1
+        -- (never below 0: the stats may have been reset mid-duel)
+        s.duels = math.max(0, s.duels - 1)
         if party then
-            s.partyDuels = s.partyDuels - 1
+            s.partyDuels = math.max(0, s.partyDuels - 1)
             SetStatus(how or "The duel is called off.", 0.85, 0.85, 0.85)
         else
             ns:AddChips(d.stake)
-            s.wagered = s.wagered - d.stake
+            s.wagered = math.max(0, s.wagered - d.stake)
             SetStatus((how or "The duel is called off.") .. " Your " .. Fmt(d.stake) .. " is back.", 0.85, 0.85, 0.85)
         end
     end
@@ -467,7 +469,8 @@ listener:SetScript("OnEvent", function()
     if not d or d.kind ~= "party" then return end
     local name, value, lo, hi = ParseRoll(arg1)
     if not name or lo ~= 1 or hi ~= d.max or not value then return end
-    if name == Net:Me() and d.turn == "me" and d.pending then
+    -- (a /roll typed by hand counts too: the other player's copy takes it as well)
+    if name == Net:Me() and d.turn == "me" then
         MyPartyRoll(value)
     elseif name == d.opp and d.turn == "them" then
         ApplyRoll("them", value)

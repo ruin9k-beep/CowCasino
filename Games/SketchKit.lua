@@ -537,6 +537,7 @@ Kit.Sync = Sync
 
 local FLUSH = 0.4        -- seconds between sends of new points
 local CHUNK = 55         -- points per message
+Kit.CHUNK = CHUNK
 local RESEND_GAP = 3     -- seconds between answering "send it again"
 
 -- spec: tag (the game's message tag), canvas, me (default Net:Me()).

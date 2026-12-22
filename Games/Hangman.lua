@@ -240,7 +240,7 @@ end
 local function HostStart()
     if not room:IsHost() or (G.phase ~= "w" and G.phase ~= "o") then return end
     HS.pool = Words.PoolHints(G.set.packs, G.set.custom and db.custom or nil)
-    HS.used = {}
+    HS.used, HS.idle = {}, 0
     if ns.getn(HS.pool) == 0 or ns.getn(room.players) < NeedPlayers() then return end
     for _, p in ipairs(room.players) do p.score = 0 end
     G.round = 0
@@ -270,6 +270,7 @@ local function HostLetter(name, letter)
     letter = string.lower(letter or "")
     if G.phase ~= "p" or name ~= G.turn or string.len(letter) ~= 1 or not string.find(LETTERS, letter, 1, true)
         or string.find(G.guessed, letter, 1, true) then return end
+    HS.idle = 0
     G.guessed = G.guessed .. letter
     local n = Hits(HS.word, letter)
     if n == 0 then
@@ -292,6 +293,7 @@ local function HostSolve(name, text)
     if G.phase ~= "p" or name ~= G.turn then return end
     text = Words.Clean(text)
     if Words.Norm(text) == "" then return end
+    HS.idle = 0
     if Words.Norm(text) == Words.Norm(HS.word) then
         local bonus = math.max(2, 2 * Words.Hidden(G.mask))
         Score(name, bonus)
@@ -304,6 +306,13 @@ end
 
 local function HostTick(now)
     if G.phase == "p" and G.deadline and now >= G.deadline then
+        -- once everyone's let a turn go by in a row it costs a miss, so a group
+        -- that's wandered off still gets to the end
+        HS.idle = (HS.idle or 0) + 1
+        if HS.idle > ns.getn(Guessers()) then
+            Miss(G.turn or "?", "out of time")
+            return
+        end
         SayAll((G.turn or "?") .. " ran out of time.")
         NextTurn()
         room:Broadcast()
@@ -320,7 +329,7 @@ local function ClientState(f)
     local was = G.phase
     G.phase = f[4] or "w"
     local round = tonumber(f[5] or "") or 0
-    if round ~= G.round then G.log = {} end
+    if round ~= G.round or (was == "o" and G.phase == "p") then G.log = {} end
     G.round = round
     G.set = { words = tonumber(f[6] or "") or 5, turn = tonumber(f[15] or "") or 20, packs = f[16] or "", custom = f[17] == "1" }
     G.turn = (f[7] ~= "") and f[7] or nil
@@ -371,6 +380,7 @@ room = ns.RoomKit.New({
         G.set = db.party
         G.phase, G.round, G.turn, G.deadline, G.mask, G.guessed, G.misses, G.solver = "w", 0, nil, nil, "", "", 0, nil
         G.log = {}
+        HS.word = nil
     end,
     onJoin = function(name) Log(name .. " joined.") end,
     onDrop = function(name)
@@ -453,7 +463,7 @@ end
 local function Clock() return ns.UI.Countdown(G.deadline, "s") end
 
 local function RefreshLetters(v)
-    local word = v.word or (InSolo() and Solo().word) or HS.word
+    local word = v.word or (InSolo() and Solo().word) or (room:IsHost() and HS.word)
     for i, b in ipairs(ui.letters) do
         local l = string.sub(LETTERS, i, i)
         local tried = string.find(v.guessed, l, 1, true) ~= nil
@@ -747,7 +757,8 @@ local RULES = "Guess the word a letter at a time. Six misses (head, body, two ar
     .. "Solo: a word from the packs you pick here, for a bet. Get it and you're paid 2x your bet, or 3x with no misses. "
     .. "A wrong solve counts as a miss. Giving up loses the bet.\n\n"
     .. "Party (free): players take turns. A letter scores 1 for each time it's in the word, and you go again; "
-    .. "a miss passes the turn. Solving scores 2 for each hidden letter (2 at least). The host picks the words, the time "
+    .. "a miss passes the turn. So does running out of time, but once nobody's playing it costs a miss too. "
+    .. "Solving scores 2 for each hidden letter (2 at least). The host picks the words, the time "
     .. "for a turn and how many words; a host using their own words doesn't guess."
 
 function Game:Build(panel)
