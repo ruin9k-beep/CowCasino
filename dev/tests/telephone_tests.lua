@@ -161,7 +161,7 @@ Check("each player sees the drawing before theirs, and a box to say what it is",
 Layout("guessing", cid)
 Write(bob, "cow with wings")
 Write(cid, "a bank")
-Run(31)
+Run(27)
 Check("the clock hands in a blank guess as ???; then the chains", AG.phase == "v" and bob.P.G.phase == "v"
   and AG.chain == 1 and AG.entry == 1)
 local guessCtx = AG.game .. ".3." .. T.ChainOf(PlaceOf(ann), 3, 3)
@@ -206,7 +206,7 @@ Write(bob, "two")
 Write(dee, "four")
 Run(0.5)
 PressIn(cid, "Leave game")
-Run(0.5)
+Run(1)
 Check("the last one leaves instead of handing in: on to step 2", AG.step == 2 and table.getn(room.players) == 3)
 local deeChain = T.ChainOf(PlaceOf(dee), 2, 4)
 Check("...whoever has Cid's chain draws anything", AG.order[deeChain] ~= "Cid"

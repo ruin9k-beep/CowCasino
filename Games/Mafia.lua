@@ -289,9 +289,8 @@ local function HostAction(seat, target)
     if NightDone() then EndNight() else Refresh() end
 end
 
-local function HostVote(seat, target)
-    if G.phase ~= "d" or not Alive(seat) or (target ~= 0 and not Alive(target)) then return end
-    HS.votes[seat] = target
+-- The votes as they stand: the day ends on a majority, or once everyone's voted.
+local function CountVotes()
     local _, _, majority = R.Tally(HS.votes, HS.roles, AliveSet())
     if majority then
         EndDay(majority)
@@ -300,6 +299,12 @@ local function HostVote(seat, target)
     local all = true
     for s = 1, G.n do if Alive(s) and HS.votes[s] == nil then all = false end end
     if all then EndDay(nil) else Push() end
+end
+
+local function HostVote(seat, target)
+    if G.phase ~= "d" or not Alive(seat) or (target ~= 0 and not Alive(target)) then return end
+    HS.votes[seat] = target
+    CountVotes()
 end
 
 local function HostTick(now)
@@ -355,6 +360,8 @@ local function ClientState(f)
         if G.phase == "o" and not room.fresh then Game.CountGame() end
         if G.phase == "n" or G.phase == "d" then ns:Sound("RAID_WARNING") end
     end
+    -- (a vote for someone who's just left: they get to vote again)
+    if G.phase == "d" and G.choice and G.choice ~= 0 and not Alive(G.choice) then G.choice = nil end
     -- keep names for seats (someone who left keeps their name on the list)
     for _, p in ipairs(room.players) do if p.seat and p.seat > 0 then G.names[p.seat] = p.name end end
     Refresh()
@@ -432,15 +439,24 @@ room = ns.RoomKit.New({
     onJoin = function(name, p)
         p.seat = 0
         if G.phase ~= "w" and G.phase ~= "o" then Say(name .. " is watching (they'll play next game).") end
-        SendDeal()
     end,
+    -- (also someone back from a reload, who needs their role again)
+    onSeated = function() SendDeal() end,
     onDrop = function(name)
         for s = 1, G.n do
             if G.names[s] == name and Alive(s) and (G.phase == "n" or G.phase == "d") then
                 Reveal(s)
                 Say(name .. " left the game. They were the " .. RoleText(G.shown[s]) .. ".")
                 if not CheckWin() then
-                    if G.phase == "n" and NightDone() then EndNight() end
+                    if G.phase == "n" then
+                        if NightDone() then EndNight() end
+                    else
+                        -- their vote goes with them, and votes for them can be cast again
+                        HS.votes[s] = nil
+                        for voter, target in pairs(HS.votes) do if target == s then HS.votes[voter] = nil end end
+                        if G.choice == s then G.choice = nil end
+                        CountVotes()
+                    end
                 end
             end
         end

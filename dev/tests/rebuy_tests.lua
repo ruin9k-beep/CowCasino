@@ -111,14 +111,16 @@ Check("an old save's pachinko balls (40 + 2 in flight) become 42 chips", ns5.db.
 Check("...and the old saved order naming it is dropped", ns5.db.order == nil and ns5.games.pachinko == nil)
 
 
--- A fresh stack resets every game's stats
+-- A fresh stack resets the chip games' stats; games that play for free keep their record
 local env6, ns6 = Start({ chips = 0, bestChips = 25000, rebuys = 2,
   blackjack = { stats = { rounds = 40, wins = 20, losses = 18, pushes = 2, blackjacks = 3, best = 25000, rebuys = 1 } },
   mines = { stats = { games = 30, cashouts = 12, losses = 18, bestMultiplier = 7.5, biggestWin = 900 } },
   slots = { stats = { spins = 300, wagered = 3000, won = 2800, biggestWin = 500, jackpots = 1 } },
   roulette = { stats = { spins = 50, wagered = 900, returned = 800, bestWin = 350, counts = { [17] = 4 } }, history = { 17, 3, 0 } },
   holdem = { stats = { hands = 120, won = 40, biggestPot = 2200, buyIns = 6 } },
-  partybj = { stats = { wins = 9, losses = 7, pushes = 1, blackjacks = 2, buyIns = 3 } } })
+  partybj = { stats = { wins = 9, losses = 7, pushes = 1, blackjacks = 2, buyIns = 3 } },
+  chess = { stats = { games = 12, wins = 7, losses = 4, draws = 1, partyGames = 8, wagered = 600, won = 400, biggestWin = 100 } },
+  hangman = { stats = { games = 5, wins = 2 } } })
 -- open two of the games first; the rest are reset without ever being opened
 ns6:SetCardArt("plain")
 local function Vis6(o) while o do if not o.shown then return false end; o = o.parent end; return true end
@@ -141,7 +143,9 @@ z, why = AllZero(db6.roulette.stats)
 Check("rebuy: Roulette stats start over, its recent numbers stay", z and db6.roulette.stats.spins == 0 and next(db6.roulette.stats.counts) == nil
   and table.getn(db6.roulette.history) == 3, why)
 z, why = AllZero(db6.holdem.stats); Check("rebuy: Hold'em stats start over", z and db6.holdem.stats.hands == 0, why)
-z, why = AllZero(db6.partybj.stats); Check("rebuy: party Blackjack stats start over", z and db6.partybj.stats.wins == 0, why)
+Check("rebuy: the free party Blackjack record stays", db6.partybj.stats.wins == 9 and db6.partybj.stats.buyIns == 3)
+Check("rebuy: so do Hangman's and Chess's, but for the chips Chess counted", db6.hangman.stats.wins == 2 and db6.chess.stats.wins == 7
+  and db6.chess.stats.games == 12 and db6.chess.stats.wagered == 0 and db6.chess.stats.won == 0 and db6.chess.stats.biggestWin == 0)
 -- games opened after the reset show their fresh stats, and keep counting
 ns6:OpenGame("slots")
 local fresh = false

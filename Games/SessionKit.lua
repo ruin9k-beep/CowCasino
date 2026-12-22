@@ -19,6 +19,7 @@
 --       changed = function() end,           -- after the group changed
 --   })
 --   sess:Heard()                        a client heard from its host
+--   sess:CancelJoin()                   stop asking (or waiting) to join, and tell that host
 --   sess:Send(parts, key)               tag;parts...
 --   sess:Restore(db, spec) -> message   a session a reload ended (spec: host, seat
 --                                       = db keys; noun = "blackjack table")
@@ -40,7 +41,15 @@ function SK.New(spec)
     local T = s.T
     T.mode = T.mode or "lobby"
     T.offers = T.offers or {}
-    if spec.handle then Net.handlers[spec.tag] = spec.handle end
+    T.session = s
+    if spec.handle then
+        Net.handlers[spec.tag] = function(sender, f)
+            -- waiting for a seat: anything from that table says its host is still there
+            local j = T.joining
+            if j and j.waiting and sender == j.host and f[3] == j.tid then j.at = GetTime() end
+            spec.handle(sender, f)
+        end
+    end
     Net.groupHandlers[spec.id] = function() s:GroupChanged() end
     ns:Every(0.5, function(dt, now) s:Tick(now) end)
     return s
@@ -53,12 +62,31 @@ function Session:Heard() self.T.lastHeard = GetTime() end
 -- The host's next heartbeat is a full interval away (it just sent everything).
 function Session:BeatSent() self.nextBeat = GetTime() + (self.spec.heartbeat or 15) end
 
+-- No longer asking to join (hosting instead, or nobody answered): the host
+-- hears of it, in case they'd already seated us or put us in the queue.
+function Session:CancelJoin()
+    local j = self.T.joining
+    if not j then return end
+    self.T.joining = nil
+    self:Send({ "L", j.tid })
+end
+
+-- Host: name isn't waiting for a seat any more.
+function Session:ForgetPending(name)
+    local T, left = self.T, {}
+    if not T.pending then return end
+    for _, w in ipairs(T.pending) do if w.name ~= name then table.insert(left, w) end end
+    T.pending = left
+end
+
 function Session:Tick(now)
     local T, spec = self.T, self.spec
     if T.mode == "host" then
         if now >= (self.nextBeat or 0) then
             self:BeatSent()
             Call(spec.beat)
+            -- whoever's waiting for a seat hears that they still are
+            for _, w in ipairs(T.pending or {}) do self:Send({ "N", T.tid, w.name, "wait" }) end
         end
     elseif T.mode == "client" then
         if T.lastHeard and now - T.lastHeard > (spec.hostTimeout or 40) then
@@ -67,8 +95,9 @@ function Session:Tick(now)
         end
     end
     local j = T.joining
-    if j and spec.joinTimeout and not j.waiting and now - (j.at or now) > spec.joinTimeout then
-        T.joining = nil
+    local limit = j and j.waiting and (spec.hostTimeout or 40) or spec.joinTimeout
+    if j and spec.joinTimeout and now - (j.at or now) > limit then
+        self:CancelJoin()
         Call(spec.joinLost, "No answer from " .. (j.host or "the host") .. ".")
     end
 end

@@ -268,14 +268,19 @@ end
 
 -- The game's over: the kit settles it; Battleship shows both fleets and, in
 -- a party game, reveals ours so the other side can check it.
-function B:Finish(winner, why)
+function B:Finish(winner, why, how)
     local g = self.S.game
     if not g then return end
     self.S.pick = nil
-    Kit.Finish(self, winner, why)
+    Kit.Finish(self, winner, why, how)
     local over = self.S.over
     if not over then return end
     over.bs = g
+    local last = g.kind == "party" and self.db.last
+    if last then
+        last.events = g.events
+        if g.ready and g.salt then last.fleet, last.salt = R.EncodeFleet(g.fleet), g.salt end
+    end
     if g.kind == "solo" then
         over.theirFleet = g.cfleet
     elseif g.ready and g.salt then
@@ -336,7 +341,7 @@ function B:Click(s)
             local k = R.ShipAt(g.fleet, s)
             if k then
                 S.pick, S.down = k, g.fleet[k].down
-                g.fleet[k].start = nil
+                g.fleet[k].from, g.fleet[k].start = g.fleet[k].start, nil
                 ns:Sound("IG_MAINMENU_OPTION")
             end
         end
@@ -482,8 +487,18 @@ function B:OnGameMessage(sender, kind, f, g)
     end
 end
 
+-- Back after the game ended here: the shots they missed, how it ended, and our fleet.
+function B:TellEnd(last, theirs)
+    for i, e in ipairs(last.events or {}) do
+        if i > theirs then Net:Send(self:Msg({ "E", last.id, i, e.by, e.sq, e.res })) end
+    end
+    if last.fleet then Net:Send(self:Msg({ "R", last.id, last.fleet, last.salt })) end
+    if last.how then Net:Send(self:Msg({ last.how, last.id, 0 })) end
+end
+
 -- The other player's fleet, after the game's over here.
 function B:OnLateMessage(sender, kind, f)
+    if kind == "Y" then return Kit.OnLateMessage(self, sender, kind, f) end
     local over = self.S.over
     if kind ~= "R" or not over or not over.bs or over.bs.id ~= f[3] or over.bs.opp ~= sender then return end
     local fleet = R.DecodeFleet(f[4] or "")

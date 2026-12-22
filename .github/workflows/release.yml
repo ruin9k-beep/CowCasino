@@ -36,6 +36,17 @@ jobs:
           else
             echo "exists=no" >> "$GITHUB_OUTPUT"
           fi
+      # Nothing is published unless every test passes on both clients' mocks.
+      # (The tests run as texlua and texluac; plain Lua 5.3 is the same thing.)
+      - name: Test
+        if: steps.check.outputs.exists == 'no'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q lua5.3
+          mkdir -p "$RUNNER_TEMP/lua"
+          ln -s "$(command -v lua5.3)" "$RUNNER_TEMP/lua/texlua"
+          ln -s "$(command -v luac5.3)" "$RUNNER_TEMP/lua/texluac"
+          PATH="$RUNNER_TEMP/lua:$PATH" python3 dev/release.py --no-zip
       - name: Build the zip
         if: steps.check.outputs.exists == 'no'
         run: |

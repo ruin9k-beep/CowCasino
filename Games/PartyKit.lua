@@ -35,6 +35,7 @@ function ns.PartyKit(K)
     local TAG, NUM_SEATS = K.tag, K.seats
     local P = {}
     local sess      -- the session (P.Watch)
+    Game.freePlay = true      -- (Core.lua: a fresh stack leaves its stats alone)
 
     local Fmt = ns.Fmt
     local function Msg(parts) return TAG .. ";" .. table.concat(parts, ";") end
@@ -333,6 +334,7 @@ function ns.PartyKit(K)
     -- starts). False if it can't open.
     function P.OpenTable(buyin)
         if T.mode ~= "lobby" or not Net:InGroup() then return false end   -- free: party tables don't use your chips
+        if sess then sess:CancelJoin() end      -- (not asking for a seat somewhere else any more)
         local db = K.db()
         db.stats.buyIns = db.stats.buyIns + 1
         T.tableBuyIn = buyin            -- everyone who joins sits down with this
@@ -359,7 +361,7 @@ function ns.PartyKit(K)
             if p.kind == "remote" and p.name == name then
                 if not (p.leaving or p.kicked) then
                     -- asked twice (or back after a reload): their seat, and the whole table again
-                    Net:Send(Msg({ "S", T.tid, name, i, p.stack }))
+                    Net:Send(Msg({ "S", T.tid, name, i, p.stack, T.tableBuyIn or "" }))
                     P.MarkAll()
                     P.Changed()
                     P.SendRoster()
@@ -382,7 +384,7 @@ function ns.PartyKit(K)
         local p = H.NewSeat("remote", name, buyin)
         if H.OnSeat then H.OnSeat(p) end
         T.seats[free] = p
-        Net:Send(Msg({ "S", T.tid, name, free, buyin }))
+        Net:Send(Msg({ "S", T.tid, name, free, buyin, T.tableBuyIn or "" }))
         P.MarkAll()           -- the newcomer needs every seat, not just theirs
         P.Changed()
         P.SendRoster()
@@ -402,6 +404,7 @@ function ns.PartyKit(K)
             end
             return
         end
+        if kind == "L" then sess:ForgetPending(sender) end
         local i = P.RemoteSeat(sender)
         if not i then return end
         if kind == "A" then H.HostAct(i, f)
@@ -423,7 +426,9 @@ function ns.PartyKit(K)
             local db = K.db()
             if not rejoin then db.stats.buyIns = db.stats.buyIns + 1 end
             T.mode, T.host, T.tid, T.mySeat = "client", sender, tid, seat
-            T.tableBuyIn = stack            -- the host's stack, for topping up
+            -- the table's stack, for topping up (yours may be short of it, back
+            -- after a reload; an older host's answer doesn't say)
+            T.tableBuyIn = tonumber(f[7] or "") or stack
             T.seats = {}
             for i = 1, NUM_SEATS do T.seats[i] = H.NewSeat("empty") end
             T.seats[seat] = H.NewSeat("human", Net:Me(), stack)
@@ -448,6 +453,8 @@ function ns.PartyKit(K)
         if T.mode == "host" and tid == T.tid then return HostMessage(sender, f) end
         if T.joining and sender == T.joining.host and tid == T.joining.tid then return JoinReply(sender, f) end
         if T.mode ~= "client" or sender ~= T.host or tid ~= T.tid then
+            -- a seat we'd stopped asking for: give it back
+            if kind == "S" and f[4] == Net:Me() then Net:Send(Msg({ "L", tid })) end
             if kind == "X" and T.mode == "lobby" then H.Refresh() end    -- (a table gone from the list)
             return
         end
