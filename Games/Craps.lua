@@ -606,6 +606,9 @@ function Craps:IntroState()
     return "idle"
 end
 
+-- Party play is up (free, so no chips needed: Core.lua).
+function Craps:PartyUp() return ui.partyFrame ~= nil and ui.partyFrame:IsShown() end
+
 -- Party play on screen (a lobby pop-up was clicked), or why it can't be.
 function Craps:ShowParty()
     if not ui.partyFrame then return "Open Craps first." end

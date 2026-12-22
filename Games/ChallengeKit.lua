@@ -79,6 +79,10 @@ end
 function Kit:Post(posted)
     local S = self.S
     if self:InGame() or S.posted or not Net:InGroup() then return false end
+    if S.accepting then
+        self:Status("Still waiting for " .. S.accepting.host .. " to answer. Try again in a moment.")
+        return false
+    end
     posted.id = tostring(math.random(100000, 999999))
     S.posted = posted
     self:SendOffer()
@@ -160,9 +164,13 @@ function Kit:OnMessage(sender, f)
             S.accepting = nil
             if f[4] ~= Net:Me() then
                 self:Status(f[4] .. " took " .. sender .. "'s challenge first.")
+            elseif self:InGame() then
+                self:Send({ "C", id })          -- (something else started meanwhile: call it off)
             elseif Call(self.spec.chosen, sender, id, offer, f) then
                 return
             end
+        elseif f[4] == Net:Me() then
+            self:Send({ "C", id })              -- picked too late: we'd given up on it
         end
         self:RefreshIfShown()
     else

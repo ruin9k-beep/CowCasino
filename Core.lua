@@ -353,7 +353,12 @@ end
 
 -- Status text for a game whose smallest bet you can't cover.
 function ns:LowChipsText(minBet)
-    if self.db.chips < 1 then return "Out of chips! Back to the menu for a fresh stack..." end
+    if self.db.chips < 1 then
+        if self:PlaysFree(self.games[self.currentGame or ""]) then
+            return "Out of chips! Pick a fresh stack from the menu, or play your group for free."
+        end
+        return "Out of chips! Back to the menu for a fresh stack..."
+    end
     return "Not enough chips for the smallest bet here (" .. self:FormatChips(minBet) .. "). Try another game."
 end
 
@@ -370,17 +375,32 @@ function ns:ResetStats(game)
     if game.OnStatsReset then game:OnStatsReset(d) end
 end
 
--- A fresh stack is a fresh start: every game's stats begin again, and so
--- does your best chip count.
+-- A game you can play without chips: the party games, and the board games and
+-- Deathroll against your group. These open with an empty wallet.
+function ns:PlaysFree(game)
+    if not game then return false end
+    return game.freePlay == true or game.category == "party" or game.category == "board"
+end
+
+-- A fresh stack is a fresh start for the chip games: their stats begin again,
+-- and so does your best chip count. A game that also plays for free keeps its
+-- record (wins against your friends aren't the stack's): only the chips it
+-- counted start over.
+local CHIP_STATS = { "wagered", "won", "biggestWin" }
 function ns:RebuyChips(amount)
     self.db.chips = amount or self.START_CHIPS
     self.db.rebuys = self.db.rebuys + 1
     self.db.bestChips = self.db.chips
-    for _, game in pairs(self.games) do
-        self:ResetStats(game)
-    end
-    for _, party in ipairs(self.partyGames) do   -- part of a game's window, not menu games
-        self:ResetStats(party)
+    self.freeOnly = nil
+    for id, game in pairs(self.games) do
+        if self:PlaysFree(game) then
+            local d = self.db[game.dbKey or id]
+            for _, key in ipairs(CHIP_STATS) do
+                if d and d.stats and d.stats[key] then d.stats[key] = 0 end
+            end
+        else
+            self:ResetStats(game)
+        end
     end
     self:UpdateChipsDisplay()
 end
