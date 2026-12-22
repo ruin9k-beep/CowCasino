@@ -49,7 +49,8 @@ One addon folder runs on two clients:
   drawing shows, and so on round the group; at the end every chain is shown step by step. 3 to 8 players
 
 Party tables, party duels and party board games are free to join: everyone plays with the stack the host
-picks, and nobody's own chips are touched. Run short at a table and you can top back up to
+picks, and nobody's own chips are touched. Out of chips, the party and board games and Deathroll still open. A
+fresh stack starts the chip games' stats over; the games you can play for free keep their record. Run short at a table and you can top back up to
 that stack between hands. Everyone at a table needs the same party version of CowCasino;
 a table from another version shows in the list but can't be joined.
 
@@ -97,7 +98,7 @@ real saved-variables file; point `COWCASINO_SAVE` at one to include it. The zip 
 holds just the addon, ready to unzip into `Interface\AddOns`.
 
 Releases: when a push to main changes the version in `CowCasino.toc`, the GitHub workflow in
-`.github/workflows/release.yml` builds the zip and publishes release `v<version>` with
+`.github/workflows/release.yml` runs the tests, then builds the zip and publishes release `v<version>` with
 `CowCasino-<version>-forever.zip` attached. Updaters such as WowUp pick the zip ending in
 `-forever.zip` and take the file's name as its version, so the version has to be in the name. (It can also be
 run by hand from the repository's Actions tab; it skips a version that's already released.)

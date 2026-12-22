@@ -411,4 +411,14 @@ Run(1)
 Check("calling it off ends it for both, chips untouched", host.S.duel == nil and cid.S.duel == nil and host.ns.db.chips == 1000
   and cid.ns.db.chips == 1000)
 
+-- A /roll typed by hand on your turn counts, on both sides
+Press(host, "Challenge the group")
+Run(1)
+cid.env.Fire(cid.G.ui.intro.rows[1].join, "OnClick", "LeftButton")
+Run(1)
+table.insert(sys, { from = "Host", text = "Host rolls 640 (1-1000)" })
+Run(1)
+Check("a typed /roll counts for both players", host.S.duel.max == 640 and host.S.duel.turn ~= "me"
+  and cid.S.duel.max == 640 and cid.S.duel.turn == "me", host.S.duel.max .. "/" .. cid.S.duel.max)
+
 H.Done("DEATHROLL")

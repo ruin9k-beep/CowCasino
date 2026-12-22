@@ -12,6 +12,8 @@
 --       onState  = function(f) end,                       -- clients: an S message (fields from f[4])
 --       onHost   = function() end,                        -- host: the room just opened
 --       onJoin   = function(name, player) end,            -- host: someone joined (player is their roster row)
+--       onSeated = function(name, player) end,            -- host: after the roster went out to someone who joined,
+--                                                         -- or came back after a reload (they can hear the game now)
 --       onDrop   = function(name) end,                    -- host: someone left
 --       onHostMessage   = function(sender, f) end,        -- host: another kind from a player
 --       onClientMessage = function(f) end,                -- clients: another kind from the host
@@ -23,8 +25,10 @@
 --   (heartbeats and timeouts run on their own: Games\SessionKit.lua)
 --   room:BuildLobby(panel, opts)  /  room:RefreshLobby()   (the lobby is the game's intro: Intro.lua)
 --
--- Messages (tag, then): Q (who's hosting?), O;tid;players;phase;ver, J;tid;ver,
--- F;tid;name;why (can't join), L;tid (leaving), X;tid (closed),
+-- Messages (tag, then): Q (who's hosting?), O;tid;players;phase;ver,
+-- J;tid;ver;h (h: this copy sends H), H;tid (a player's still here),
+-- F;tid;name;why (can't join), L;tid (leaving), X;tid (closed), N;... (please
+-- send that again: the game's own, and the one a watcher may send too),
 -- R;tid;version;part;parts;rows (the roster, split so a big raid fits: rows
 -- are name:field:..., joined by commas), S;tid;<the game's state>. Any other
 -- kind goes to the game's hooks.
@@ -32,7 +36,8 @@
 local ns = CowCasino.ns
 local Net = ns.Net
 
-local RK = { HEARTBEAT = 8, HOST_TIMEOUT = 35, JOIN_TIMEOUT = 15 }   -- (offers time out in Net:OpenOffers)
+local RK = { HEARTBEAT = 8, HOST_TIMEOUT = 35, JOIN_TIMEOUT = 15,   -- (offers time out in Net:OpenOffers)
+    HERE_EVERY = 20, PLAYER_TIMEOUT = 75 }     -- a player says they're here; one who's stopped is dropped
 ns.RoomKit = RK
 
 local Room = {}
@@ -66,7 +71,30 @@ function RK.New(spec)
         end,
         changed = function() if r.mode == "lobby" then r:Refresh() end end,
     })
+    ns:Every(1, function(dt, now) r:StillHere(now) end)
     return r
+end
+
+-- Players say they're still here now and then, and the host drops those who
+-- stop: a reload that never opens the game again would leave them on the
+-- roster for good. (Older copies don't say, so they're never dropped for it.)
+function Room:StillHere(now)
+    if self.mode == "client" and not self.watching then
+        if now - (self.saidHere or -100) >= RK.HERE_EVERY then
+            self.saidHere = now
+            self:Send({ "H", self.tid }, self.tag .. "-H")
+        end
+    elseif self.mode == "host" then
+        -- (our own clock stopped, on a loading screen: nobody could be heard)
+        local away = now - (self.lastLook or now) > 10
+        self.lastLook = now
+        local gone = {}
+        for _, p in ipairs(self.players) do
+            if away and p.heard then p.heard = now end
+            if p.heard and now - p.heard > RK.PLAYER_TIMEOUT then table.insert(gone, p.name) end
+        end
+        for _, name in ipairs(gone) do self:Drop(name) end
+    end
 end
 
 function Room:Me() return Net:Me() end
@@ -189,7 +217,8 @@ end
 
 function Room:Host()
     if self.mode ~= "lobby" or not Net:InGroup() then return false end
-    self.mode, self.host, self.lobbyMsg = "host", nil, nil
+    self.sess:CancelJoin()
+    self.mode, self.host, self.lobbyMsg, self.lastLook = "host", nil, nil, nil
     self.tid = tostring(math.random(10000, 99999))
     self.players = { self:NewPlayer(Net:Me()) }
     if self.db then self.db.hosting = true end
@@ -206,18 +235,21 @@ function Room:Close(message)
     self:ToLobby(message or "You closed your game.")
 end
 
-function Room:HostJoin(name, ver)
+function Room:HostJoin(name, ver, says)
     if Net:VersionProblem(ver) then return end
-    if not self:Player(name) then
+    local p = self:Player(name)
+    if not p then
         if ns.getn(self.players) >= self.max then
             self:Send({ "F", self.tid, name, "The game is full." })
             return
         end
-        local p = self:NewPlayer(name)
+        p = self:NewPlayer(name)
         table.insert(self.players, p)
         Call(self.spec.onJoin, name, p)
     end
+    p.heard = says and GetTime() or nil      -- (they'll say they're still here)
     self:Broadcast()
+    Call(self.spec.onSeated, name, p)
     self:Offer()
     self:Refresh()
 end
@@ -246,9 +278,10 @@ end
 
 function Room:Join(host, tid)
     if self.mode ~= "lobby" then return end
+    self.sess:CancelJoin()
     self.joining = { host = host, tid = tid, at = GetTime() }
     self.lobbyMsg = "Asking " .. host .. " to join..."
-    self:Send({ "J", tid, Net.PARTY_VERSION })
+    self:Send({ "J", tid, Net.PARTY_VERSION, "h" })
     self:Refresh()
 end
 
@@ -282,6 +315,7 @@ end
 -- far (W). A watcher is a client that isn't on the roster (room.watching).
 function Room:Watch(host, tid)
     if self.mode ~= "lobby" or not self.spec.watch then return end
+    self.sess:CancelJoin()
     self.mode, self.host, self.tid, self.watching = "client", host, tid, true
     self.players, self.fresh, self.lobbyMsg = {}, true, nil
     self.sess:Heard()
@@ -380,11 +414,14 @@ function Room:OnMessage(sender, f)
 
     if self.mode == "host" then
         if tid ~= self.tid then return end
-        if kind == "J" then self:HostJoin(sender, f[4])
+        local from = self:Player(sender)
+        if from and from.heard then from.heard = GetTime() end
+        if kind == "J" then self:HostJoin(sender, f[4], f[5] == "h")
+        elseif kind == "H" then return
         elseif kind == "W" then self:Broadcast()      -- someone started watching: the game so far
         elseif kind == "Y" then self:HostReady(sender, f[4] == "1")
         elseif kind == "L" then self:Drop(sender)
-        elseif self:Player(sender) then Call(self.spec.onHostMessage, sender, f) end
+        elseif from or (kind == "N" and self.spec.watch) then Call(self.spec.onHostMessage, sender, f) end
         return
     end
 

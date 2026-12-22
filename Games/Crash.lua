@@ -368,7 +368,9 @@ end
 
 -- For the out-of-chips check: a run with your bet still in it.
 function Crash:ChipsInPlay()
-    return run ~= nil and not run.over and not run.cashed
+    local d = ns.db.crash
+    -- (or one a reload cut off, whose bet comes back when the game's opened)
+    return (run ~= nil and not run.over and not run.cashed) or (run == nil and d ~= nil and d.live ~= nil)
 end
 
 -- Start over (Options) gives up a run in progress.

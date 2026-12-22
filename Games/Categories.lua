@@ -11,12 +11,13 @@
 -- last round wins. Free to play: no chips move.
 --
 -- Messages (tag CG; the room kit's, and):
---   S;tid;phase;round;rounds;letter;cats;left;cat;flags;rejects;ready;gained;time
+--   S;tid;phase;round;rounds;letter;cats;left;cat;flags;rejects;ready;gained;time;game
 --     phase w waiting, a answering, j judging (category cat), r round over,
 --     o game over; cats: the round's categories (numbers joined by "."); one
 --     character a roster player: flags 0 out this round, 1 answering, 2 done;
 --     rejects: votes against their answer to category cat (0-9); ready: 1
---     ready to move on; gained: the round's points, joined by "."
+--     ready to move on; gained: the round's points, joined by ".";
+--     game: counts the room's games, so round 1 of the next is a new round
 --   A;tid;round;i;text      an answer, to the host
 --   D;tid;round             done answering, to the host
 --   B;tid;round;i;name;text everyone's answers, from the host (for judging)
@@ -169,7 +170,7 @@ end
 local function State()
     local left = G.deadline and math.max(0, math.floor(G.deadline - GetTime() + 0.5)) or 0
     return { G.phase, G.round, G.set.rounds, G.letter or "", table.concat(G.cats, "."), left, G.cat, Flags(), Rejects(),
-        Ready(), (G.phase == "r" or G.phase == "o") and Gained() or "", G.set.time }
+        Ready(), (G.phase == "r" or G.phase == "o") and Gained() or "", G.set.time, HS.game or 0 }
 end
 
 local function GameOver()
@@ -333,6 +334,7 @@ local function HostStart()
     HS.used = HS.used or {}
     for _, p in ipairs(room.players) do p.score = 0 end
     G.round = 0
+    HS.game = (HS.game or 0) + 1
     NewRound()
 end
 
@@ -383,7 +385,7 @@ local function ClearBoxes()
 end
 
 local function ClientState(f)
-    local was, wasRound, wasCat = G.phase, G.round, G.cat
+    local was, wasRound, wasCat, wasGame = G.phase, G.round, G.cat, G.game
     G.phase = f[4] or "w"
     G.round = tonumber(f[5] or "") or 0
     G.set = { rounds = tonumber(f[6] or "") or 5, time = tonumber(f[15] or "") or 90 }
@@ -396,10 +398,15 @@ local function ClientState(f)
     G.flags, G.rejects, G.ready = Chars(f[11]), Chars(f[12]), Chars(f[13])
     G.gained = {}
     for i, v in ipairs(ns.Net.Split(f[14] or "", ".")) do G.gained[i] = tonumber(v) or 0 end
-    if G.round ~= wasRound then
+    G.game = f[16]
+    -- (the next game can start on the round the last one ended on)
+    if G.round ~= wasRound or G.game ~= wasGame then
         G.answers, G.mine, G.myRejects = {}, {}, {}
         ui.sent, ui.myReady = nil, nil
         if G.phase == "a" then
+            -- back from a reload with our answers already in: they stand
+            local _, i = room:Player(Me())
+            if i and G.flags[i] == "2" then ui.sent = true end
             ClearBoxes()
             ns:Sound("RAID_WARNING")
         end
@@ -474,7 +481,9 @@ room = ns.RoomKit.New({
         G.answers, G.mine, G.gained = {}, {}, {}
         HS.order, HS.done, HS.votes, HS.ready, HS.gained = {}, {}, {}, {}, {}
     end,
-    onDrop = function()
+    onDrop = function(name)
+        -- what they'd sent this round goes with them; back before it's over, they start again
+        if G.phase == "a" and HS.done[name] then HS.done[name], G.answers[name] = nil, {} end
         if G.phase == "a" and AllIn(HS.done) then StartJudging()
         elseif G.phase == "j" and AllIn(HS.ready) then EndCat() end
     end,
@@ -493,6 +502,8 @@ room = ns.RoomKit.New({
     onClientMessage = OnClientMessage,
     onLobby = function()
         G.phase, G.answers, G.mine = "w", {}, {}
+        G.round, G.game = 0, nil
+        ui.sent, ui.myReady = nil, nil
         ClearBoxes()
     end,
     refresh = function() Refresh() end,
