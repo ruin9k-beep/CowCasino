@@ -36,9 +36,9 @@ Filter("luck")
 Check("Luck: the games of chance", ns.menuRows.slots.shown and ns.menuRows.roulette.shown and ns.menuRows.deathroll.shown
   and not ns.menuRows.blackjack.shown)
 Filter("party")
-Check("Party: Hangman, Mafia, Sketch & Guess, Odd Cow Out, Categories, Sketch Telephone", Count() == 6
+Check("Party: Hangman, Mafia, Sketch & Guess, Odd Cow Out, Categories, Sketch Telephone, Cowtapult", Count() == 7
   and ns.menuRows.hangman.shown and ns.menuRows.mafia.shown and ns.menuRows.sketch.shown and ns.menuRows.oddcow.shown
-  and ns.menuRows.categories.shown and ns.menuRows.telephone.shown, Count())
+  and ns.menuRows.categories.shown and ns.menuRows.telephone.shown and ns.menuRows.cowtapult.shown, Count())
 -- every game is under one of the kinds (none only under All)
 do
   local kinds, missing = { cards = true, board = true, luck = true, party = true }, {}
@@ -48,7 +48,7 @@ do
   Check("every game is under Cards, Board, Luck or Party", table.getn(missing) == 0, table.concat(missing, ","))
 end
 Filter("mp")
-Check("Multiplayer: every game you can play with your group", Count() == 14 and ns.menuRows.sketch.shown
+Check("Multiplayer: every game you can play with your group", Count() == 15 and ns.menuRows.sketch.shown
   and ns.menuRows.blackjack.shown and not ns.menuRows.keno.shown, Count())
 Filter("fav")
 Check("Favorites starts empty, with a word on how to add one", Count() == 0

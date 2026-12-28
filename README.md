@@ -47,6 +47,9 @@ One addon folder runs on two clients:
   out, then the group throws out the ones that don't fit. Answers nobody else gave score double. 2 to 10 players
 - **Sketch Telephone**: everyone writes something, the next player draws it, the next guesses what the
   drawing shows, and so on round the group; at the end every chain is shown step by step. 3 to 8 players
+- **Cowtapult** (a prototype): two catapults either side of a hill take turns flinging cows at each other.
+  Aiming shows only the first few metres of the flight; mind the wind. One on one with anyone in your party or
+  raid, or practice on your own
 
 Party tables, party duels and party board games are free to join: everyone plays with the stack the host
 picks, and nobody's own chips are touched. Out of chips, the party and board games and Deathroll still open. A
