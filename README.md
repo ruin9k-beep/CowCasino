@@ -117,3 +117,7 @@ Test files share `dev/tests/harness.lua`: `Check`, `Start` (a fresh client), `Fi
 party channel).
 
 By ruin9k.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, change and share for noncommercial purposes. Selling it is not allowed.
