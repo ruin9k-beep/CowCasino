@@ -24,6 +24,11 @@
 --              line under the picker), emblems (piece -> { texture, l, r, t,
 --              b }: a picture drawn over that piece, e.g. a faction emblem)
 --
+--   option     the db key of a rule the challenger picks: its value goes with
+--              the challenge, and reaches Start as `option` on both sides
+--   offerNote  function(offer) -> text after a challenge's name (offer.option)
+--   practice   the heading of a solo section for a game with no computer
+--
 -- Party games are free (bragging rights): nobody's chips move. A game
 -- against the computer has a stake: a win pays double, a draw gives it back.
 -- Rules modules work on squares 1..64 (row * 8 + col + 1, row 0 at the
@@ -977,7 +982,7 @@ function Kit:RefreshIntro()
         local side = o.side == "?" and "random sides" or
             (R.OfferText and R.OfferText(o.side) or ("plays " .. self:SideName(o.side)))
         table.insert(rows, {
-            text = o.host .. " (" .. side .. ")" .. Net:VersionNote(o.ver), label = "Accept", host = o.host,
+            text = o.host .. " (" .. side .. (self.def.offerNote and self.def.offerNote(o) or "") .. ")" .. Net:VersionNote(o.ver), label = "Accept", host = o.host,
             enabled = not S.accepting and not S.posted and not Net:VersionProblem(o.ver),
             click = function()
                 if game:Mode() ~= "party" then game:SetMode("party") end
@@ -1220,7 +1225,7 @@ function Kit:BuildBottom(panel)
     local ui, game, R, def = self.ui, self, self.def.rules, self.def
     local intro = ns:AddIntro(self, panel, {
         felt = def.felt,
-        solo = R.ChooseMove and "Vs the computer" or nil,
+        solo = R.ChooseMove and "Vs the computer" or def.practice,
         party = "Play with your group",
     })
     intro.onSolo = function()
@@ -1401,16 +1406,17 @@ function Kit.New(def, class)
         cols = def.cols or 8, rows = def.rows or 8, sq = def.sq or SQ,
     }, class or Kit)
     local sides = def.rules.sides
+    local function Option() return def.option and tostring(game.db[def.option]) or nil end
     game.ch = ns.ChallengeKit.New({
         tag = def.tag, id = def.id, state = game.S,
         busyText = "You're already in a game of " .. def.name .. ".",
-        fields = function(p) return { p.side } end,
-        read = function(f) return { side = f[4] }, 1 end,
-        accepted = function(sender, p) return { game:PickSide(p.side) } end,
-        begin = function(sender, p, extra) game:Start("party", extra[1], sender, p.id) end,
+        fields = function(p) return { p.side, Option() } end,
+        read = function(f) return { side = f[4], option = def.option and f[5] }, def.option and 2 or 1 end,
+        accepted = function(sender, p) return { game:PickSide(p.side), Option() } end,
+        begin = function(sender, p, extra) game:Start("party", extra[1], sender, p.id, nil, nil, extra[2]) end,
         chosen = function(sender, id, offer, f)
             if f[5] ~= sides[1] and f[5] ~= sides[2] then return false end
-            game:Start("party", def.rules.Other(f[5]), sender, id)
+            game:Start("party", def.rules.Other(f[5]), sender, id, nil, nil, def.option and f[6])
             return true
         end,
         inGame = function() return game.S.game ~= nil end,

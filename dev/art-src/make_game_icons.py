@@ -596,12 +596,40 @@ def telephone():
     return frame(img)
 
 
+def cowtapult():
+    img = backdrop((92, 136, 190, 255), (22, 34, 66, 255))
+    d = ImageDraw.Draw(img)
+    d.ellipse((-160, 340, 672, 900), fill=(58, 108, 44, 255))                      # the hill
+    for i in range(6):                                                             # the first of the flight
+        x, y = 196 + i * 24, 268 - i * 27 + i * i
+        d.ellipse((x - 7, y - 7, x + 7, y + 7), fill=(255, 226, 120, 255))
+    d.line([(108, 392), (186, 284)], fill=(120, 78, 36, 255), width=24)            # the catapult
+    d.polygon([(60, 420), (216, 420), (186, 372), (90, 372)], fill=(96, 60, 28, 255))
+    for x in (92, 184):
+        d.ellipse((x - 30, 396, x + 30, 456), fill=(70, 44, 20, 255), outline=GOLD, width=6)
+    cow = Image.new("RGBA", (S, S), (0, 0, 0, 0))                                  # the cow
+    c = ImageDraw.Draw(cow)
+    for x in (238, 268, 332, 360):
+        c.rounded_rectangle((x, 180, x + 20, 262), radius=6, fill=IVORY, outline=INK, width=4)
+    c.rounded_rectangle((224, 104, 392, 206), radius=44, fill=IVORY, outline=INK, width=6)
+    c.ellipse((250, 116, 304, 162), fill=INK)
+    c.ellipse((318, 146, 366, 190), fill=INK)
+    c.polygon([(384, 70), (376, 40), (402, 66)], fill=GOLD)
+    c.polygon([(436, 66), (454, 38), (450, 76)], fill=GOLD)
+    c.rounded_rectangle((370, 62, 456, 146), radius=26, fill=IVORY, outline=INK, width=6)
+    c.rounded_rectangle((404, 110, 470, 152), radius=18, fill=(236, 160, 160, 255), outline=INK, width=5)
+    c.ellipse((408, 82, 422, 98), fill=INK)
+    img.alpha_composite(cow.rotate(18, resample=Image.BICUBIC, center=(320, 170)))
+    return frame(img)
+
+
 ICONS = [("BlackjackIcon", blackjack), ("HiLoIcon", hilo), ("HoldemIcon", holdem), ("DrawIcon", draw), ("RouletteIcon", roulette), ("SlotsIcon", slots),
          ("MinesIcon", mines), ("PlinkoIcon", plinko), ("CrashIcon", crash), ("VideoPokerIcon", videopoker),
          ("ThreeCardIcon", threecard), ("KenoIcon", keno), ("DeathrollIcon", deathroll),
          ("CheckersIcon", checkers), ("ChessIcon", chess),
          ("BattleshipIcon", battleship), ("SketchIcon", sketch), ("HangmanIcon", hangman), ("MafiaIcon", mafia),
-         ("OddCowIcon", oddcow), ("CategoriesIcon", categories), ("TelephoneIcon", telephone)]
+         ("OddCowIcon", oddcow), ("CategoriesIcon", categories), ("TelephoneIcon", telephone),
+         ("CowtapultIcon", cowtapult)]
 
 if __name__ == "__main__":
     big = []
